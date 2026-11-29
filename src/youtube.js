@@ -12,7 +12,7 @@ export const YT_DEFAULT = { videos: [
   'f4S3Hn5wHsE',   // 잔잔한 재즈 (No Ads)
   '5852pGvlogw',   // 로파이 카페 음악 (No Mid-Roll Ads)
   'nREb6TRDqwo',   // 밤에 듣는 잔잔한 재즈 (No Ads)
-], list: '' };
+], list: 'PLX1dUi8qyxTg' };   // S13: 은정님 플레이리스트 "책 bgm" (공개, 13곡). 목록이 있으면 위 영상 목록 대신 이 목록을 재생
 
 export function createYTMusic(fallback, box) {
   const q = new URLSearchParams(location.search);
