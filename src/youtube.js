@@ -16,7 +16,8 @@ export const YT_DEFAULT = { videos: [
 
 export function createYTMusic(fallback, box) {
   const q = new URLSearchParams(location.search);
-  const videos = q.get('yt') ? q.get('yt').split(',') : YT_DEFAULT.videos, video = videos[0], list = q.get('ytlist') || YT_DEFAULT.list;
+  const videos = q.get('yt') ? q.get('yt').split(',') : YT_DEFAULT.videos, video = videos[0];
+  let list = q.get('ytlist') || YT_DEFAULT.list;
   let errs = 0, player = null, ready = false, failed = false, playing = false, title = '유튜브 음악', wantPlay = false;
   const listeners = new Set();
   const emit = () => listeners.forEach((f) => f({ playing: api.playing, title: api.title, source: useYT() ? 'youtube' : 'built-in' }));
@@ -35,20 +36,27 @@ export function createYTMusic(fallback, box) {
       player = new window.YT.Player(box.querySelector('.yt-frame'), {
         width: 200, height: 200, videoId: list ? undefined : video, playerVars: vars,
         events: {
-          onReady: () => { ready = true; try { player.setVolume(70); } catch { /* */ } emit(); if (wantPlay) { box.hidden = false; try { player.playVideo(); } catch { /* */ } } },
+          onReady: () => { ready = true; setTimeout(checkList, 1500); try { player.setVolume(70); } catch { /* */ } emit(); if (wantPlay) { box.hidden = false; try { player.playVideo(); } catch { /* */ } } },
           onStateChange: (e) => {
             const YT = window.YT.PlayerState; playing = e.data === YT.PLAYING || e.data === YT.BUFFERING; if (e.data === YT.PLAYING) { errs = 0; if (fallback.playing) fallback.stop(); if (!wantPlay) player.pauseVideo(); }
             try { const t = player.getVideoData()?.title; if (t) title = t; } catch { /* */ }
             if (e.data === YT.ENDED && videos.length === 1 && !list) { player.seekTo(0); player.playVideo(); }
             emit();
           },
-          onError: () => {   // 퍼가기가 막힌 영상 등은 건너뛰고, 전부 안 될 때만 원래 음악으로
+          onError: (e) => {   // 퍼가기가 막힌 영상 등은 건너뛰고, 전부 안 될 때만 원래 음악으로
+            if (list && (e.data === 2 || e.data === 100 && errs === 0 || errs >= 2)) { useVideos('error ' + e.data); return; }   /* S13: 플레이리스트가 안 되면 영상 목록으로 */
             errs++; if (errs < videos.length && (list || videos.length > 1)) { try { player.nextVideo(); } catch { /* */ } return; }
             failed = true; box.hidden = true; if (wantPlay) fallback.start(); emit();
           },
         },
       });
     };
+    /* S13: 플레이리스트를 못 불러오면(없음·비공개·퍼가기 금지) 고른 영상 목록으로 바꿔 재생 */
+    function useVideos(why) {
+      if (!list) return; console.info('[yt] 플레이리스트 사용 불가 → 영상 목록:', why); list = ''; errs = 0;
+      try { if (wantPlay) player.loadPlaylist(videos); else player.cuePlaylist(videos); player.setLoop(true); } catch { /* */ }
+    }
+    function checkList() { if (!list) return; let n = 0; try { n = (player.getPlaylist() || []).length; } catch { /* */ } if (!n) useVideos('empty'); }
     const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.async = true;
     s.onerror = () => { failed = true; emit(); };
     document.head.appendChild(s);
