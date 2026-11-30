@@ -5,6 +5,7 @@ import { createAudio } from './audio.js';
 import { createMusic } from './music.js';
 import { createYTMusic } from './youtube.js';
 import { createSfx } from './sfx.js';
+import { createJournal } from './journal.js';
 import { FONTS, loadCustomFont, ensureFont, textToCanvas, strokesToCanvas, sandPreview, PAD_ASPECT } from './sandtext.js';
 
 const MAX_ASPECT = 1.75;
@@ -16,6 +17,7 @@ const audio = createAudio();
 const S = createScene($('c'), audio);
 const music = createYTMusic(createMusic(audio), document.getElementById('yt-box')), sfx = createSfx(audio);
 const tip = (text, ms = 3500) => { $('tip').textContent = text; $('tip').hidden = false; clearTimeout(tip.t); tip.t = setTimeout(() => { $('tip').hidden = true; }, ms); };
+const journal = createJournal({ onFull: () => setTimeout(() => tip('저장 공간이 가득 찼어요. 📒 남긴 글에서 파일로 내보내 주세요', 6000), 300) });
 
 // ----- 소리: 처음 누를 때 켠다 (브라우저 규칙상 누르기 전에는 소리를 낼 수 없음) -----
 let soundOn = false;
@@ -126,7 +128,8 @@ $('sand-ok').addEventListener('click', async () => {
   if (S.view !== 'seat') S.setView('seat');
   sound(true); S.act('write'); S.writeSand(spec, { delay: 0.75 });
   try { localStorage.setItem(SAND_KEY, JSON.stringify(spec)); } catch { /* 저장 불가: 이번 접속 동안만 */ }
-  setTimeout(() => tip('물범 앞 모래에 글씨를 새겼어요. 다음에 와도 남아 있어요', 4500), 2600);
+  journal.addSand(spec);
+  setTimeout(() => tip('모래에 글씨를 새겼어요. 지금까지 쓴 글은 📒 남긴 글에 모두 모여 있어요', 4500), 2600);
 });
 // 지난번에 남긴 모래글씨 복원
 try { const saved = JSON.parse(localStorage.getItem(SAND_KEY) || 'null'); if (saved && (saved.strokes?.length || saved.text)) ensureFont(FONTS.find((f) => f.id === saved.font) || FONTS[0], saved.text || '가').then(() => S.writeSand(saved, { instant: true })); } catch { /* 없음 */ }
@@ -177,7 +180,7 @@ function shootStar() {
 setTimeout(shootStar, 6000);
 $('star-fall').addEventListener('pointerdown', () => { if ($('star-fall').hidden) return; $('star-fall').hidden = true; if (soundOn) sfx.twinkle(); $('dlg-wish').hidden = false; let n = 0; try { n = JSON.parse(localStorage.getItem(WISH_KEY) || '[]').length; } catch { /* */ } $('wish-count').textContent = n ? `지금까지 별에 보낸 소원 ${n}개` : ''; $('wish-text').focus(); });
 $('wish-close').addEventListener('click', () => { $('dlg-wish').hidden = true; });
-$('wish-ok').addEventListener('click', () => { const t = $('wish-text').value.trim(); if (!t) return tip('소원을 먼저 적어 주세요'); try { const a = JSON.parse(localStorage.getItem(WISH_KEY) || '[]'); a.push({ t, at: Date.now() }); localStorage.setItem(WISH_KEY, JSON.stringify(a.slice(-100))); } catch { /* */ } $('wish-text').value = ''; $('dlg-wish').hidden = true; sfx.twinkle(); S.act('clap'); tip('소원이 별을 타고 날아갔어요 ✨', 4000); });
+$('wish-ok').addEventListener('click', () => { const t = $('wish-text').value.trim(); if (!t) return tip('소원을 먼저 적어 주세요'); try { const a = JSON.parse(localStorage.getItem(WISH_KEY) || '[]'); a.push({ t, at: Date.now() }); localStorage.setItem(WISH_KEY, JSON.stringify(a)); } catch { /* */ } journal.addWish(t); $('wish-text').value = ''; $('dlg-wish').hidden = true; sfx.twinkle(); S.act('clap'); tip('소원이 별을 타고 날아갔어요 ✨', 4000); });
 // ----- S11 유리병 편지: 파도가 가끔 데려옴. 열면 책 속 한 문장 -----
 const QUOTES = [
   ['책은 한 번에 한 사람에게 말을 건다.', '파도서재 메모'],
@@ -223,11 +226,11 @@ S.pick.onCrab = (x, y, friend) => {
 S.pick.onShell = (i) => { shellId = i; sfx.shell(); setTimeout(() => openShell(notes[i], true), 380); };
 S.pick.onOther = (os) => openShell(os, false, os.who);
 $('shell-cancel').addEventListener('click', () => { $('dlg-shell').hidden = true; });
-$('shell-del').addEventListener('click', () => { delete notes[shellId]; saveNotes(); $('dlg-shell').hidden = true; tip('쪽지를 지웠어요'); });
+$('shell-del').addEventListener('click', () => { delete notes[shellId]; saveNotes(); $('dlg-shell').hidden = true; tip('조개에서 쪽지를 꺼냈어요. 📒 남긴 글에는 그대로 남아 있어요', 4500); });
 $('shell-ok').addEventListener('click', () => {
   const title = $('shell-title').value.trim(), text = $('shell-text').value.trim();
   if (!title && !text) return tip('책 제목이나 남길 말을 적어 주세요');
-  notes[shellId] = { title, text, at: Date.now() }; saveNotes(); sfx.shellClose(); $('dlg-shell').hidden = true; tip('조개 속에 쪽지를 넣었어요. 반짝이는 조개를 누르면 다시 읽을 수 있어요');
+  const prev = notes[shellId], ref = prev?.ref || prev?.at || Date.now(); notes[shellId] = { title, text, at: Date.now(), ref }; saveNotes(); journal.putShell(shellId, { ref, title, text }); sfx.shellClose(); $('dlg-shell').hidden = true; tip('조개 속에 쪽지를 넣었어요. 반짝이는 조개를 누르면 다시 읽을 수 있어요');
 });
 
 // ----- 품질, 가로 채움, 측정값 -----
@@ -252,7 +255,7 @@ setInterval(() => {
   $('hud').textContent = `초당 ${s.fps}장 (상한 ${s.fpsCap}) · 한 장 ${s.workMs}ms\n품질 ${QUALITY[s.quality].label} · ${s.size[0]}×${s.size[1]} ×${s.pixelRatio} · 그리기 ${s.calls}회`;
 }, 500);
 
-window.__s5 = S; window.__ui = { music, audio, sfx, toggle, notes: () => notes };
+window.__s5 = S; window.__ui = { music, audio, sfx, toggle, notes: () => notes, journal };
 
 // ----- 독서 타이머: 시간이 다 되면 물범이 기지개 + 박수, 작은 종소리 -----
 const TIMER_KEY = 'padoseojae.timer.v1';
@@ -286,3 +289,40 @@ setInterval(() => { if (!timer) return; if (Date.now() >= timer.end) stopTimer(t
 syncTimer();
 window.__timer = { start: startTimer, finish: () => { if (timer) timer.end = Date.now() - 1; } };
 setTimeout(() => { if (S.view === 'seat') tip('반짝이는 조개를 누르면 쪽지를 남길 수 있어요 · 오른쪽에서 동작을 골라 보세요', 5500); }, 1800);
+
+// ----- 📒 남긴 글: 모래글씨·조개 쪽지·소원을 모두 모아 보기 (이 기기에 저장, 파일로 내보내기/불러오기) -----
+const KIND_LABEL = { sand: '✍️ 모래글씨', shell: '🐚 조개 쪽지', wish: '🌠 소원' };
+let jFilter = 'all';
+const dstr = (t) => { const d = new Date(t); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function renderJournal() {
+  const all = journal.all.reverse(), shown = all.filter((e) => jFilter === 'all' || e.kind === jFilter);
+  $('jr-count').textContent = all.length ? `모두 ${all.length}개 · 이 기기(브라우저)에 저장돼요` : '';
+  document.querySelectorAll('[data-jf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.jf === jFilter)));
+  const ul = $('jr-list'); ul.textContent = '';
+  if (!shown.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = all.length ? '이 종류로 남긴 글은 아직 없어요' : '아직 남긴 글이 없어요. 모래글씨나 조개 쪽지를 남겨 보세요'; ul.appendChild(li); return; }
+  for (const e of shown) {
+    const li = document.createElement('li');
+    const head = document.createElement('div'); head.className = 'jr-head'; head.textContent = `${KIND_LABEL[e.kind]} · ${dstr(e.at)}`; li.appendChild(head);
+    if (e.kind === 'sand' && e.strokes) {
+      const cv = document.createElement('canvas'); cv.width = 360; cv.height = 120; cv.className = 'jr-sand';
+      sandPreview(cv.getContext('2d'), 360, 120, strokesToCanvas(e.strokes, '#000', 360, 120)); li.appendChild(cv);
+    } else {
+      if (e.title) { const b = document.createElement('b'); b.textContent = `『${e.title}』`; li.appendChild(b); }
+      if (e.text) { const p = document.createElement('p'); p.textContent = e.text; li.appendChild(p); }
+    }
+    const row = document.createElement('div'); row.className = 'jr-btns';
+    if (e.kind === 'sand') { const b = document.createElement('button'); b.type = 'button'; b.textContent = '다시 모래에 새기기'; b.onclick = async () => { const spec = e.strokes ? { strokes: e.strokes } : { text: e.text, font: e.font }; await ensureFont(FONTS.find((f) => f.id === e.font) || FONTS[0], e.text || '가'); $('dlg-journal').hidden = true; if (S.view !== 'seat') S.setView('seat'); sound(true); S.act('write'); S.writeSand(spec, { delay: 0.75 }); try { localStorage.setItem(SAND_KEY, JSON.stringify(spec)); } catch { /* */ } }; row.appendChild(b); }
+    const del = document.createElement('button'); del.type = 'button'; del.textContent = '지우기'; del.className = 'jr-del';
+    del.onclick = () => { if (del.dataset.sure) { journal.remove(e.id); renderJournal(); } else { del.dataset.sure = '1'; del.textContent = '정말 지울까요?'; setTimeout(() => { if (del.isConnected) { delete del.dataset.sure; del.textContent = '지우기'; } }, 3000); } };
+    row.appendChild(del); li.appendChild(row); ul.appendChild(li);
+  }
+}
+$('act-journal').addEventListener('click', () => { closePanes(); sfx.tick(); renderJournal(); $('dlg-journal').hidden = false; });
+$('jr-close').addEventListener('click', () => { $('dlg-journal').hidden = true; });
+document.querySelectorAll('[data-jf]').forEach((b) => b.addEventListener('click', () => { jFilter = b.dataset.jf; renderJournal(); }));
+$('jr-export').addEventListener('click', () => { if (!journal.all.length) return tip('아직 내보낼 글이 없어요'); journal.exportFile(); tip('남긴 글을 파일로 저장했어요. 다른 기기에서 불러올 수 있어요', 4500); });
+$('jr-import').addEventListener('click', () => $('jr-file').click());
+$('jr-file').addEventListener('change', async () => {
+  const f = $('jr-file').files[0]; $('jr-file').value = ''; if (!f) return;
+  try { const n = await journal.importFile(f); renderJournal(); tip(n ? `남긴 글 ${n}개를 불러왔어요` : '새로 불러올 글이 없어요 (이미 모두 있어요)', 4000); } catch { tip('이 파일은 불러올 수 없어요. 파도서재에서 내보낸 파일인지 확인해 주세요', 5000); }
+});

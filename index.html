@@ -35,6 +35,7 @@
       <button type="button" id="rail-motion" aria-expanded="false" aria-controls="pane-motion"><i aria-hidden="true">✨</i><span>동작</span></button>
       <button type="button" id="rail-dress" aria-expanded="false" aria-controls="pane-dress"><i aria-hidden="true">🎀</i><span>꾸미기</span></button>
       <button type="button" id="act-sand"><i aria-hidden="true">✍️</i><span>모래글씨</span></button>
+      <button type="button" id="act-journal"><i aria-hidden="true">📒</i><span>남긴 글</span></button>
       <button type="button" id="act-daynight" aria-pressed="false"><i aria-hidden="true">🌙</i><span>밤으로</span></button>
       <button type="button" id="act-fire" aria-pressed="false" hidden><i aria-hidden="true">🔥</i><span>모닥불</span></button>
     </nav>
@@ -135,6 +136,27 @@
           <button type="button" id="shell-del">지우기</button>
           <button type="button" id="shell-cancel">닫기</button>
           <button type="button" id="shell-ok" class="main">조개에 넣기</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="dlg" id="dlg-journal" hidden role="dialog" aria-label="남긴 글 모음">
+      <div class="card journalcard">
+        <h2>📒 내가 남긴 글</h2>
+        <div class="tabs jr-tabs" role="tablist">
+          <button type="button" data-jf="all" aria-pressed="true">모두</button>
+          <button type="button" data-jf="sand" aria-pressed="false">모래글씨</button>
+          <button type="button" data-jf="shell" aria-pressed="false">조개 쪽지</button>
+          <button type="button" data-jf="wish" aria-pressed="false">소원</button>
+        </div>
+        <p class="hint" id="jr-count"></p>
+        <ul class="jr-list" id="jr-list"></ul>
+        <p class="hint">다른 기기로 옮기거나 따로 보관하려면 파일로 내보내 두세요</p>
+        <input type="file" id="jr-file" accept=".json,application/json" hidden />
+        <div class="btns">
+          <button type="button" id="jr-import">파일 불러오기</button>
+          <button type="button" id="jr-export">파일로 내보내기</button>
+          <button type="button" id="jr-close" class="main">닫기</button>
         </div>
       </div>
     </section>

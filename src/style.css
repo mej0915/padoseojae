@@ -114,3 +114,17 @@ button[hidden], .tip[hidden] { display: none; }
   .np { top: auto !important; right: auto; left: max(10px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); }
   .yt-box { top: calc(max(8px, env(safe-area-inset-top)) + 48px); }
 }
+
+/* 📒 남긴 글 모음 */
+.journalcard { max-height: min(86vh, 100%); }
+.jr-tabs button { font-size: 13px; padding: 6px 4px; min-height: 34px; }
+.jr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; overflow: auto; min-height: 80px; }
+.jr-list li { background: #fffaf2; border: 1px solid #eedcc4; border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.jr-list li.empty { opacity: .7; font-size: 14px; text-align: center; border-style: dashed; }
+.jr-head { font-size: 12px; opacity: .65; }
+.jr-list b { font-size: 14px; }
+.jr-list p { margin: 0; font-family: "Gaegu", "Nanum Pen Script", cursive; font-size: 20px; line-height: 1.3; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+.jr-sand { width: 100%; max-width: 360px; aspect-ratio: 3 / 1; border-radius: 10px; display: block; }
+.jr-btns { display: flex; gap: 6px; justify-content: flex-end; }
+.jr-btns button { box-shadow: none; background: #f1e3cf; font-size: 12px; min-height: 30px; padding: 4px 10px; }
+.jr-btns .jr-del[data-sure] { background: #e9856c; color: #fff; }
