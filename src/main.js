@@ -6,7 +6,8 @@ import { createMusic } from './music.js';
 import { createYTMusic } from './youtube.js';
 import { createSfx } from './sfx.js';
 import { createJournal } from './journal.js';
-import { NOTE_QUOTES, KIND_NAME, sourceLine } from './quotes.js';
+import { createNoteUI, renderMarked } from './noteui.js';
+import { createWidePan } from './widepan.js';
 import { FONTS, loadCustomFont, ensureFont, textToCanvas, strokesToCanvas, sandPreview, PAD_ASPECT } from './sandtext.js';
 
 const MAX_ASPECT = 1.75;
@@ -31,12 +32,15 @@ addEventListener('pointerdown', (e) => { if (!soundOn && !e.target.closest('#btn
 
 // ----- 시점: 내 자리 ↔ 하늘에서 둘러보기 -----
 S.onView = (v, f) => {
+  widePan?.size();
   document.body.classList.toggle('bird', v === 'bird'); document.body.classList.toggle('focus', v === 'focus');
   $('btn-home').hidden = v === 'seat'; $('btn-view').hidden = v === 'bird'; sfx.whoosh();
   if (v === 'bird') tip('끌어서 해변을 둘러보세요. 자리를 누르면 가까이 볼 수 있어요', 4500);
   if (v === 'focus') tip(f.mine ? '통통 뛰는 조개를 누르면 쪽지를 남기거나 읽을 수 있어요' : '이 자리의 조개를 누르면 쪽지를 읽을 수 있어요', 4500);
 };
 $('btn-view').addEventListener('click', () => S.setView('bird'));
+// 세로 휴대폰: 해변 전체를 넓게 그리고 좌우로 밀어서 보기
+var widePan = createWidePan(S, $('c'), { onFirstWide: () => setTimeout(() => tip('손가락으로 좌우로 밀면 해변 양옆도 볼 수 있어요 👈👉', 4500), 2500) }); window.__wp = widePan;
 $('btn-home').addEventListener('click', () => S.setView('seat'));
 
 // ----- 오른쪽 메뉴: 동작 / 꾸미기 (화면 아래를 비워 조개를 누를 수 있게) -----
@@ -251,28 +255,8 @@ S.pick.onCastle = () => { sfx.tick(); openCastle(false); };
 $('castle-close').addEventListener('click', () => { $('dlg-castle').hidden = true; });
 $('jr-castle').addEventListener('click', () => { $('dlg-journal').hidden = true; openCastle(false); });
 window.__castle = { add: (min) => castleTick(min * 60), get state() { return { ...castle, lv: castleLv(), shown: shownLv }; }, open: () => openCastle(false) };
-// ----- 누군가 두고 간 노트: 모래 위 공책을 누르면 실제 책 속 구절을 옮겨 적은 쪽지. 넘길 때마다 다른 구절 -----
-const NOTE_IDX_KEY = 'padoseojae.noteIdx';
-let noteOrder = [], noteAt = 0, noteQ = null;
-try { const v = JSON.parse(localStorage.getItem(NOTE_IDX_KEY) || 'null'); if (v && Array.isArray(v.order) && v.order.length === NOTE_QUOTES.length) { noteOrder = v.order; noteAt = v.at | 0; } } catch { /* */ }
-if (!noteOrder.length) { noteOrder = NOTE_QUOTES.map((_, i) => i); for (let i = noteOrder.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [noteOrder[i], noteOrder[j]] = [noteOrder[j], noteOrder[i]]; } }
-function showNotePage(flip) {
-  noteQ = NOTE_QUOTES[noteOrder[noteAt % noteOrder.length]]; noteAt = (noteAt + 1) % noteOrder.length;
-  try { localStorage.setItem(NOTE_IDX_KEY, JSON.stringify({ order: noteOrder, at: noteAt })); } catch { /* */ }
-  const fill = () => {
-    $('note-kind').textContent = KIND_NAME[noteQ.kind]; $('note-text').textContent = noteQ.text; $('note-src').textContent = '— ' + sourceLine(noteQ);
-    $('note-orig-box').hidden = !noteQ.orig; $('note-orig-box').open = false; $('note-orig').textContent = noteQ.orig || '';
-    $('note-hint').textContent = noteQ.orig ? '실제 책에 있는 구절이에요. 원문을 우리말로 옮겼어요' : '실제 책에 있는 구절이에요';
-    $('note-copy').disabled = false; $('note-copy').textContent = '📒 옮겨 적기';
-  };
-  if (!flip) return fill();
-  const pg = document.querySelector('.note-page'); pg.classList.remove('flip'); void pg.offsetWidth; pg.classList.add('flip'); setTimeout(fill, 220);
-}
-S.pick.onNotebook = () => { if (soundOn) audio.page(); showNotePage(false); $('dlg-note').hidden = false; };
-$('note-next').addEventListener('click', () => { if (soundOn) audio.page(); showNotePage(true); });
-$('note-copy').addEventListener('click', () => { if (!noteQ) return; const e = journal.addQuote({ book: noteQ.book, text: noteQ.text, src: sourceLine(noteQ) }); sfx.tick?.(); $('note-copy').disabled = true; $('note-copy').textContent = '옮겨 적었어요 ✓'; tip(e ? '📒 남긴 글에 옮겨 적었어요' : '이미 옮겨 적은 구절이에요', 3000); });
-$('note-close').addEventListener('click', () => { $('dlg-note').hidden = true; });
-setTimeout(() => { if (S.view === 'seat' && !localStorage.getItem(NOTE_IDX_KEY)) tip('모래 위에 누군가 두고 간 노트가 있어요. 눌러 보세요 📓', 5000); }, 24000);
+// ----- 📓 누군가 두고 간 노트 (구절 쪽지 + 형광펜): noteui.js -----
+createNoteUI({ S, journal, audio, sfx, tip, soundOn: () => soundOn });
 // ----- S11 꽃게를 다섯 번 누르면 친구 꽃게 -----
 let crabTaps = 0;
 // S10: 꽃게를 누르면 랜덤 말풍선
@@ -281,7 +265,7 @@ S.pick.onCrab = (x, y, friend) => {
   if (soundOn) sfx.yip?.();
   if (!friend && ++crabTaps === 5) { S.addCrabFriend(); setTimeout(() => tip('꽃게 친구가 놀러 왔어요 🦀🦀', 4000), 600); }
   const b = document.createElement('div'); b.className = 'bubble'; b.textContent = CRAB_SAYS[Math.floor(Math.random() * CRAB_SAYS.length)];
-  b.style.left = x + 'px'; b.style.top = y + 'px'; $('app').appendChild(b); setTimeout(() => b.remove(), 1700);
+  b.style.left = (x + $('c').getBoundingClientRect().left) + 'px'; b.style.top = y + 'px'; $('app').appendChild(b); setTimeout(() => b.remove(), 1700);
 };
 S.pick.onShell = (i) => { shellId = i; sfx.shell(); setTimeout(() => openShell(notes[i], true), 380); };
 S.pick.onOther = (os) => openShell(os, false, os.who);
@@ -368,7 +352,7 @@ function renderJournal() {
       sandPreview(cv.getContext('2d'), 360, 120, strokesToCanvas(e.strokes, '#000', 360, 120)); li.appendChild(cv);
     } else {
       if (e.title) { const b = document.createElement('b'); b.textContent = `『${e.title}』`; li.appendChild(b); }
-      if (e.text) { const p = document.createElement('p'); p.textContent = e.text; li.appendChild(p); }
+      if (e.text) { const p = document.createElement('p'); if (e.marks?.length) renderMarked(p, e.text, e.marks); else p.textContent = e.text; li.appendChild(p); }
       if (e.src) { const p = document.createElement('p'); p.className = 'jr-src'; p.textContent = '— ' + e.src; li.appendChild(p); }
     }
     const row = document.createElement('div'); row.className = 'jr-btns';

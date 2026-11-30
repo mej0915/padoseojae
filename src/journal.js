@@ -41,7 +41,12 @@ export function createJournal({ onFull } = {}) {
     addSand: (spec) => add({ kind: 'sand', ...pickSand(spec) }),
     addWish: (text) => add({ kind: 'wish', text }),
     // 누군가 두고 간 노트에서 옮겨 적은 구절 (같은 구절은 한 번만)
-    addQuote(q) { if (list.some((x) => x.kind === 'quote' && x.text === q.text)) return null; return add({ kind: 'quote', title: q.book, text: q.text, src: q.src }); },
+    addQuote(q) {
+      const e = list.find((x) => x.kind === 'quote' && x.text === q.text);
+      if (e) { if (q.marks) { e.marks = q.marks; save(); } return null; }
+      return add({ kind: 'quote', title: q.book, text: q.text, src: q.src, marks: q.marks || [] });
+    },
+    setQuoteMarks(id, marks) { const e = list.find((x) => x.id === id); if (e) { e.marks = marks; e.edited = Date.now(); save(); } },
     // 같은 조개 쪽지를 고치면 모음의 그 글도 고친다(ref = 쪽지 처음 쓴 때). 새 쪽지면 새로 담는다
     putShell(shell, note) {
       const e = list.find((x) => x.kind === 'shell' && x.ref === note.ref && note.ref);
