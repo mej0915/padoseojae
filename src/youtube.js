@@ -34,7 +34,7 @@ export function createYTMusic(fallback, box) {
       const vars = { autoplay: 0, controls: 1, playsinline: 1, rel: 0, modestbranding: 1, loop: 1 };
       if (list) Object.assign(vars, { listType: 'playlist', list }); else vars.playlist = videos.join(',');   // 영상 목록(하나면 자기 자신)을 반복
       player = new window.YT.Player(box.querySelector('.yt-frame'), {
-        width: 200, height: 200, videoId: list ? undefined : video, playerVars: vars,
+        width: 200, height: 200, ...(list ? {} : { videoId: video }), playerVars: vars,   /* S13: videoId: undefined 를 넘기면 유튜브가 'Invalid video id'로 플레이어를 아예 안 만든다 */
         events: {
           onReady: () => { ready = true; setTimeout(checkList, 1500); try { player.setVolume(70); } catch { /* */ } emit(); if (wantPlay) { box.hidden = false; try { player.playVideo(); } catch { /* */ } } },
           onStateChange: (e) => {
