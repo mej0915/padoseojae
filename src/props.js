@@ -288,3 +288,25 @@ export function createBottle() {
   g.userData.update = (t) => { g.rotation.z = Math.sin(t * 1.6) * 0.06; g.position.y = (g.userData.y0 || 0) + Math.abs(Math.sin(t * 1.6)) * 0.01; };
   return g;
 }
+
+/** 누군가 두고 간 노트: 모래 위에 펼쳐 둔 작은 공책 + 연필 + 책갈피 끈. 바닷바람에 한 장이 살짝 들썩임 */
+export function createNotebook() {
+  const g = new THREE.Group(); g.name = 'notebook';
+  const W = 0.15, D = 0.2;
+  const cover = mesh(new THREE.BoxGeometry(W * 2 + 0.02, 0.012, D + 0.02), '#7d9bb8', { grain: 18 }, 0.004); cover.position.y = 0.006; g.add(cover);
+  const pageMat = paintMat('#fbf3e1', { grain: 10, grainAmt: 0.1, rim: 0.15 });
+  const lineMat = new THREE.MeshBasicMaterial({ color: '#b9c9d8' });
+  for (const s of [-1, 1]) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(W - 0.008, 0.01, D - 0.01), pageMat); p.position.set(s * (W / 2 + 0.002), 0.016, 0); p.rotation.z = -s * 0.04; g.add(p); addOutline(p, LINE, 0.003, 12);
+    for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.04, 0.0035), lineMat); l.rotation.x = -Math.PI / 2; l.position.set(s * (W / 2 + 0.002), 0.0222, -D / 2 + 0.04 + i * 0.025); g.add(l); }
+  }
+  // 바람에 들썩이는 한 장 (오른쪽 페이지 위에 얹힘, 가운데 접힌 곳을 축으로 회전)
+  const flapPivot = new THREE.Group(); flapPivot.position.set(0, 0.022, 0); g.add(flapPivot);
+  const flap = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.01, D - 0.014), paintMat('#fffaf0', { grain: 8, grainAmt: 0.08, rim: 0.1, side: THREE.DoubleSide }));
+  flap.rotation.x = -Math.PI / 2; flap.position.x = (W - 0.01) / 2; flapPivot.add(flap);
+  const ribbon = mesh(new THREE.BoxGeometry(0.008, 0.002, 0.09), '#e07a5f', {}, 0); ribbon.position.set(0.01, 0.024, D / 2 + 0.03); ribbon.rotation.y = 0.25; g.add(ribbon);
+  const pencil = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.16, 6), '#f2c14e', {}, 0.003); pencil.rotation.z = Math.PI / 2; pencil.rotation.y = 0.5; pencil.position.set(0.06, 0.03, D / 2 + 0.015); g.add(pencil);
+  const tip = mesh(new THREE.ConeGeometry(0.006, 0.02, 6), '#e8c9a0', {}, 0); tip.rotation.z = -Math.PI / 2; tip.position.set(0.09, 0, 0); pencil.add(tip); tip.position.set(0, 0.09, 0); tip.rotation.z = 0;
+  g.userData.update = (t) => { const gust = Math.max(0, Math.sin(t * 0.7) * Math.sin(t * 1.9 + 1)); flapPivot.rotation.z = gust * 0.9 + Math.sin(t * 3.1) * 0.03; };
+  return g;
+}

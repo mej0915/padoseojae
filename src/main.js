@@ -6,6 +6,7 @@ import { createMusic } from './music.js';
 import { createYTMusic } from './youtube.js';
 import { createSfx } from './sfx.js';
 import { createJournal } from './journal.js';
+import { NOTE_QUOTES, KIND_NAME, sourceLine } from './quotes.js';
 import { FONTS, loadCustomFont, ensureFont, textToCanvas, strokesToCanvas, sandPreview, PAD_ASPECT } from './sandtext.js';
 
 const MAX_ASPECT = 1.75;
@@ -250,6 +251,28 @@ S.pick.onCastle = () => { sfx.tick(); openCastle(false); };
 $('castle-close').addEventListener('click', () => { $('dlg-castle').hidden = true; });
 $('jr-castle').addEventListener('click', () => { $('dlg-journal').hidden = true; openCastle(false); });
 window.__castle = { add: (min) => castleTick(min * 60), get state() { return { ...castle, lv: castleLv(), shown: shownLv }; }, open: () => openCastle(false) };
+// ----- 누군가 두고 간 노트: 모래 위 공책을 누르면 실제 책 속 구절을 옮겨 적은 쪽지. 넘길 때마다 다른 구절 -----
+const NOTE_IDX_KEY = 'padoseojae.noteIdx';
+let noteOrder = [], noteAt = 0, noteQ = null;
+try { const v = JSON.parse(localStorage.getItem(NOTE_IDX_KEY) || 'null'); if (v && Array.isArray(v.order) && v.order.length === NOTE_QUOTES.length) { noteOrder = v.order; noteAt = v.at | 0; } } catch { /* */ }
+if (!noteOrder.length) { noteOrder = NOTE_QUOTES.map((_, i) => i); for (let i = noteOrder.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [noteOrder[i], noteOrder[j]] = [noteOrder[j], noteOrder[i]]; } }
+function showNotePage(flip) {
+  noteQ = NOTE_QUOTES[noteOrder[noteAt % noteOrder.length]]; noteAt = (noteAt + 1) % noteOrder.length;
+  try { localStorage.setItem(NOTE_IDX_KEY, JSON.stringify({ order: noteOrder, at: noteAt })); } catch { /* */ }
+  const fill = () => {
+    $('note-kind').textContent = KIND_NAME[noteQ.kind]; $('note-text').textContent = noteQ.text; $('note-src').textContent = '— ' + sourceLine(noteQ);
+    $('note-orig-box').hidden = !noteQ.orig; $('note-orig-box').open = false; $('note-orig').textContent = noteQ.orig || '';
+    $('note-hint').textContent = noteQ.orig ? '실제 책에 있는 구절이에요. 원문을 우리말로 옮겼어요' : '실제 책에 있는 구절이에요';
+    $('note-copy').disabled = false; $('note-copy').textContent = '📒 옮겨 적기';
+  };
+  if (!flip) return fill();
+  const pg = document.querySelector('.note-page'); pg.classList.remove('flip'); void pg.offsetWidth; pg.classList.add('flip'); setTimeout(fill, 220);
+}
+S.pick.onNotebook = () => { if (soundOn) audio.page(); showNotePage(false); $('dlg-note').hidden = false; };
+$('note-next').addEventListener('click', () => { if (soundOn) audio.page(); showNotePage(true); });
+$('note-copy').addEventListener('click', () => { if (!noteQ) return; const e = journal.addQuote({ book: noteQ.book, text: noteQ.text, src: sourceLine(noteQ) }); sfx.tick?.(); $('note-copy').disabled = true; $('note-copy').textContent = '옮겨 적었어요 ✓'; tip(e ? '📒 남긴 글에 옮겨 적었어요' : '이미 옮겨 적은 구절이에요', 3000); });
+$('note-close').addEventListener('click', () => { $('dlg-note').hidden = true; });
+setTimeout(() => { if (S.view === 'seat' && !localStorage.getItem(NOTE_IDX_KEY)) tip('모래 위에 누군가 두고 간 노트가 있어요. 눌러 보세요 📓', 5000); }, 24000);
 // ----- S11 꽃게를 다섯 번 누르면 친구 꽃게 -----
 let crabTaps = 0;
 // S10: 꽃게를 누르면 랜덤 말풍선
@@ -328,7 +351,7 @@ window.__timer = { start: startTimer, finish: () => { if (timer) timer.end = Dat
 setTimeout(() => { if (S.view === 'seat') tip('반짝이는 조개를 누르면 쪽지를 남길 수 있어요 · 오른쪽에서 동작을 골라 보세요', 5500); }, 1800);
 
 // ----- 📒 남긴 글: 모래글씨·조개 쪽지·소원을 모두 모아 보기 (이 기기에 저장, 파일로 내보내기/불러오기) -----
-const KIND_LABEL = { sand: '✍️ 모래글씨', shell: '🐚 조개 쪽지', wish: '🌠 소원' };
+const KIND_LABEL = { sand: '✍️ 모래글씨', shell: '🐚 조개 쪽지', wish: '🌠 소원', quote: '📓 옮겨 적은 구절' };
 let jFilter = 'all';
 const dstr = (t) => { const d = new Date(t); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function renderJournal() {
@@ -346,6 +369,7 @@ function renderJournal() {
     } else {
       if (e.title) { const b = document.createElement('b'); b.textContent = `『${e.title}』`; li.appendChild(b); }
       if (e.text) { const p = document.createElement('p'); p.textContent = e.text; li.appendChild(p); }
+      if (e.src) { const p = document.createElement('p'); p.className = 'jr-src'; p.textContent = '— ' + e.src; li.appendChild(p); }
     }
     const row = document.createElement('div'); row.className = 'jr-btns';
     if (e.kind === 'sand') { const b = document.createElement('button'); b.type = 'button'; b.textContent = '다시 모래에 새기기'; b.onclick = async () => { const spec = e.strokes ? { strokes: e.strokes } : { text: e.text, font: e.font }; await ensureFont(FONTS.find((f) => f.id === e.font) || FONTS[0], e.text || '가'); $('dlg-journal').hidden = true; if (S.view !== 'seat') S.setView('seat'); sound(true); S.act('write'); S.writeSand(spec, { delay: 0.75 }); try { localStorage.setItem(SAND_KEY, JSON.stringify(spec)); } catch { /* */ } }; row.appendChild(b); }

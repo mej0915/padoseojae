@@ -248,6 +248,7 @@ export function createScene(canvas, audio = null) {
   const crab = put(createCrab('#e8694c', 4, 0), 415, 820, -150, 806, 0.6);   // S10: 넓게 돌아다님 (화면 밖으로도)
   const crab2 = put(createCrab('#f2a06a', 3.5, 2.3), 300, 860, -60, 850, 0.42); crab2.visible = false;   // S11: 다섯 번 누르면 나타나는 친구 꽃게
   const bottle = put(PR.createBottle(), -260, 792, -120, 786, 1.1, 0.5); bottle.visible = false; bottle.userData.y0 = 0;
+  const notebook = put(PR.createNotebook(), -110, 945, -40, 952, 1.5, 0.35);   // 누군가 두고 간 노트: 누르면 책 속 구절
   // 조개 반짝임: 누를 수 있다는 표시
   const sparkTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.translate(32, 32);
     const g = x.createRadialGradient(0, 0, 0, 0, 0, 30); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,246,214,0.55)'); g.addColorStop(1, 'rgba(255,230,180,0)'); x.fillStyle = g; x.fillRect(-32, -32, 64, 64);
@@ -408,6 +409,7 @@ export function createScene(canvas, audio = null) {
       tmp2.copy(castle.position).setY(0.15); const [kx, ky] = screenOf(tmp2), kd = Math.hypot(kx - mx, ky - my), kOn = kd < Math.max(56, Math.min(W, H) * 0.085);   // 모래성 누르면 스탬프 판
       const i = shellAt(mx, my); if (i >= 0) { const [sx, sy] = screenOf(shells[i].position); if (!kOn || Math.hypot(sx - mx, sy - (my + 6)) < kd) { shellHop[i] = 1; pick.onShell?.(i); return; } }
       for (const cr of [crab, crab2]) { if (!cr.visible) continue; const [cx, cy] = screenOf(cr.userData.worldPos(tmp2)); if (Math.hypot(cx - mx, cy - my) < Math.max(50, Math.min(W, H) * 0.075)) { cr.userData.poke(); pick.onCrab?.(cx, cy, cr === crab2); return; } }   // S10: 꽃게 누르면 말풍선
+      if (notebook.visible) { tmp2.copy(notebook.position).setY(0.03); const [nx, ny] = screenOf(tmp2); if (Math.hypot(nx - mx, ny - my) < Math.max(52, Math.min(W, H) * 0.08)) { pick.onNotebook?.(); return; } }
       if (bottle.visible) { tmp2.copy(bottle.position).setY(0.06); const [bx, by] = screenOf(tmp2); if (Math.hypot(bx - mx, by - my) < Math.max(58, Math.min(W, H) * 0.09)) { pick.onBottle?.(); return; } }
       if (kOn) { pick.onCastle?.(); return; }
       return;
@@ -620,6 +622,7 @@ export function createScene(canvas, audio = null) {
     setNightTarget: (v) => { dusk.to = v; if (dusk.nightForced === null) dusk.nightForced = dusk.night; if (v === 0) dusk.forced = 0; },
     setFire: (on) => { fireWant = on && dusk.night > 0.25 ? 1 : 0; return fireWant === 1; }, get fireOn() { return fireWant === 1; },
     showBottle: (on) => { bottle.visible = on; }, get bottleVisible() { return bottle.visible; },
+    showNotebook: (on) => { notebook.visible = on; }, get notebook() { return notebook; },
     setCastleLevel: (n, o) => castle.userData.setLevel(n, o), addCrabFriend: () => { crab2.visible = true; },
     Q, qName, renderer, camera, refCam, beach, look, setLook, stampTest, groundFromStage, screenOf, stageOf,
     objects: { crab, shells, pebbles, parasol, seal }, motion,
