@@ -204,15 +204,52 @@ S.pick.onBottle = () => {
   $('bottle-quote').textContent = QUOTES[i][0]; $('bottle-src').textContent = '— ' + QUOTES[i][1]; $('dlg-bottle').hidden = false; S.showBottle(false);
 };
 $('bottle-close').addEventListener('click', () => { $('dlg-bottle').hidden = true; scheduleBottle(150000 + Math.random() * 120000); });
-// ----- S11 읽은 시간만큼 모래성이 높아짐 (오늘 이 화면을 펴 둔 시간, 10분마다 한 층, 최대 6층) -----
-const READ_KEY = 'padoseojae.read.' + new Date().toISOString().slice(0, 10);
-let readSec = 0; try { readSec = +localStorage.getItem(READ_KEY) || 0; } catch { /* */ }
-let castleLv = Math.min(6, Math.floor(readSec / 600)); S.setCastleLevel(castleLv);
-setInterval(() => {
-  if (document.visibilityState !== 'visible') return; readSec += 5; try { localStorage.setItem(READ_KEY, String(readSec)); } catch { /* */ }
-  const lv = Math.min(6, Math.floor(readSec / 600)); if (lv > castleLv) { castleLv = lv; S.setCastleLevel(lv); sfx.twinkle(); tip(`오늘 ${Math.floor(readSec / 60)}분 함께 읽었어요. 모래성이 ${lv}층 높아졌어요 🏰`, 5000); }
-}, 5000);
-window.__read = { add: (min) => { readSec += min * 60; }, get sec() { return readSec; } };
+// ----- 🏰 모래성: 맨 모래에서 시작해 이 화면을 펴 두고 읽은 시간 20분마다 한 단계씩 쌓이고, 100분이면 완성 → 스탬프 하나 -----
+// 진행 시간은 날이 바뀌어도 이어진다. 완성한 모래성은 스탬프(완성한 때)로 이 기기에 남는다.
+const CASTLE_KEY = 'padoseojae.castle.v1', STEP = 20 * 60, STAGES = 5, FULL = STEP * STAGES;
+const castle = (() => {
+  let c = null; try { c = JSON.parse(localStorage.getItem(CASTLE_KEY) || 'null'); } catch { /* */ }
+  if (!c || typeof c.sec !== 'number' || !Array.isArray(c.stamps)) c = { sec: 0, stamps: [] };
+  c.stamps = c.stamps.filter((t) => typeof t === 'number' && t > 0); c.sec = Math.max(0, Math.min(FULL - 1, c.sec || 0)); return c;
+})();
+const saveCastle = () => { try { localStorage.setItem(CASTLE_KEY, JSON.stringify(castle)); } catch { /* 저장 불가: 이번 접속 동안만 */ } };
+const castleLv = () => Math.min(STAGES, Math.floor(castle.sec / STEP));
+const STAGE_NAME = ['맨 모래', '모래 더미', '둥근 성벽', '큰 탑', '작은 탑 세 개', '지붕과 깃발'];
+let shownLv = castleLv(), justDone = false;   // 방금 완성했으면 다음 단계가 쌓일 때까지 완성된 성을 그대로 보여 준다
+S.setCastleLevel(shownLv);
+function castleTick(addSec) {
+  const before = castle.sec; castle.sec += addSec; let done = 0;
+  while (castle.sec >= FULL) { castle.sec -= FULL; done++; castle.stamps.push(Date.now()); }
+  saveCastle();
+  if (done) { justDone = true; shownLv = STAGES; S.setCastleLevel(STAGES, { animate: true }); sfx.twinkle(); S.act('clap'); tip(`모래성을 완성했어요! 🏰 스탬프 ${castle.stamps.length}개째`, 6000); setTimeout(() => openCastle(true), 1600); return; }
+  const lv = castleLv();
+  if (lv > Math.floor(before / STEP) && lv > 0) { justDone = false; shownLv = lv; S.setCastleLevel(lv, { animate: true }); sfx.twinkle(); tip(`모래를 조금 더 쌓았어요. ${STAGE_NAME[lv]} (${lv}/${STAGES}단계) 🏖️`, 5000); }
+  else if (!justDone && shownLv !== lv) { shownLv = lv; S.setCastleLevel(lv); }
+  if ($('dlg-castle') && !$('dlg-castle').hidden) renderCastle();
+}
+setInterval(() => { if (document.visibilityState === 'visible') castleTick(5); }, 5000);
+const sdate = (t) => { const d = new Date(t); return `${String(d.getFullYear()).slice(2)}.${d.getMonth() + 1}.${d.getDate()}`; };
+function renderCastle(fresh) {
+  const lv = castleLv(), left = Math.ceil((FULL - castle.sec) / 60), n = castle.stamps.length;
+  $('castle-now').textContent = justDone && lv === 0 ? '방금 완성했어요! 다음 모래성은 맨 모래부터 다시 쌓아요' : `지금 ${lv}/${STAGES}단계 · ${STAGE_NAME[lv]}`;
+  $('castle-bar').style.setProperty('--p', (castle.sec / FULL * 100).toFixed(1) + '%');
+  $('castle-bar').setAttribute('aria-valuenow', String(Math.floor(castle.sec / 60)));
+  $('castle-left').textContent = `완성까지 ${left}분 더 읽으면 돼요 (20분마다 한 단계)`;
+  $('castle-count').textContent = n ? `지금까지 모래성 ${n}개를 완성했어요` : '아직 완성한 모래성이 없어요. 100분을 채우면 첫 스탬프를 찍어요';
+  const ul = $('castle-stamps'); ul.textContent = '';
+  const slots = Math.max(10, Math.ceil((n + 1) / 5) * 5);
+  for (let i = 0; i < slots; i++) {
+    const li = document.createElement('li');
+    if (i < n) { li.className = 'on' + (fresh && i === n - 1 ? ' fresh' : ''); li.innerHTML = '<span aria-hidden="true">🏰</span>'; const d = document.createElement('small'); d.textContent = sdate(castle.stamps[i]); li.appendChild(d); li.title = `${i + 1}번째 모래성 · ${dstr(castle.stamps[i])}`; }
+    else { li.className = 'off'; li.textContent = String(i + 1); }
+    ul.appendChild(li);
+  }
+}
+function openCastle(fresh) { closePanes(); renderCastle(fresh); $('dlg-castle').hidden = false; if (fresh) sfx.shell(); }
+S.pick.onCastle = () => { sfx.tick(); openCastle(false); };
+$('castle-close').addEventListener('click', () => { $('dlg-castle').hidden = true; });
+$('jr-castle').addEventListener('click', () => { $('dlg-journal').hidden = true; openCastle(false); });
+window.__castle = { add: (min) => castleTick(min * 60), get state() { return { ...castle, lv: castleLv(), shown: shownLv }; }, open: () => openCastle(false) };
 // ----- S11 꽃게를 다섯 번 누르면 친구 꽃게 -----
 let crabTaps = 0;
 // S10: 꽃게를 누르면 랜덤 말풍선
@@ -317,12 +354,17 @@ function renderJournal() {
     row.appendChild(del); li.appendChild(row); ul.appendChild(li);
   }
 }
+function mergeCastle(c) {   // 불러온 파일의 모래성 스탬프를 더한다 (같은 때 찍은 스탬프는 하나로)
+  if (!c || !Array.isArray(c.stamps)) return; const have = new Set(castle.stamps);
+  for (const t of c.stamps) if (typeof t === 'number' && t > 0 && !have.has(t)) { castle.stamps.push(t); have.add(t); }
+  castle.stamps.sort((a, b) => a - b); if (typeof c.sec === 'number' && c.sec > castle.sec && c.sec < FULL) castle.sec = c.sec; saveCastle(); castleTick(0);
+}
 $('act-journal').addEventListener('click', () => { closePanes(); sfx.tick(); renderJournal(); $('dlg-journal').hidden = false; });
 $('jr-close').addEventListener('click', () => { $('dlg-journal').hidden = true; });
 document.querySelectorAll('[data-jf]').forEach((b) => b.addEventListener('click', () => { jFilter = b.dataset.jf; renderJournal(); }));
-$('jr-export').addEventListener('click', () => { if (!journal.all.length) return tip('아직 내보낼 글이 없어요'); journal.exportFile(); tip('남긴 글을 파일로 저장했어요. 다른 기기에서 불러올 수 있어요', 4500); });
+$('jr-export').addEventListener('click', () => { if (!journal.all.length && !castle.stamps.length) return tip('아직 내보낼 글이 없어요'); journal.exportFile({ castle }); tip('남긴 글을 파일로 저장했어요. 다른 기기에서 불러올 수 있어요', 4500); });
 $('jr-import').addEventListener('click', () => $('jr-file').click());
 $('jr-file').addEventListener('change', async () => {
   const f = $('jr-file').files[0]; $('jr-file').value = ''; if (!f) return;
-  try { const n = await journal.importFile(f); renderJournal(); tip(n ? `남긴 글 ${n}개를 불러왔어요` : '새로 불러올 글이 없어요 (이미 모두 있어요)', 4000); } catch { tip('이 파일은 불러올 수 없어요. 파도서재에서 내보낸 파일인지 확인해 주세요', 5000); }
+  try { const n = await journal.importFile(f, (data) => mergeCastle(data?.castle)); renderJournal(); tip(n ? `남긴 글 ${n}개를 불러왔어요` : '새로 불러올 글이 없어요 (이미 모두 있어요)', 4000); } catch { tip('이 파일은 불러올 수 없어요. 파도서재에서 내보낸 파일인지 확인해 주세요', 5000); }
 });

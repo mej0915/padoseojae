@@ -91,36 +91,56 @@ export function createMat(plain = false) {
   return g;
 }
 
-/** 모래성 + 양동이 + 삽 */
+/** 모래성 + 양동이 + 삽. 맨 모래(0단계)에서 시작해 5단계에 완성된다. setLevel(0~5), 기본은 완성(5) */
 export function createCastle() {
   const g = new THREE.Group(); g.name = 'castle';
-  const sand = { grain: 40, grainAmt: 0.3, tint: '#b98a8a', rim: 0.15 }, C = '#efc58d';
-  const wall = mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.16, 20), C, sand, 0.005); wall.position.y = 0.08; g.add(wall);
-  const towers = [];
-  const tower = (x, z, r, h) => { const parts = []; const t = mesh(new THREE.CylinderGeometry(r * 0.9, r, h, 14), C, sand, 0.005); t.position.set(x, h / 2, z); g.add(t);
-    const roof = mesh(new THREE.ConeGeometry(r * 1.05, r * 1.3, 14), '#f3d09c', sand, 0.005); roof.position.set(x, h + r * 0.62, z); g.add(roof); parts.push(roof);
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const c = new THREE.Mesh(new THREE.BoxGeometry(r * 0.3, r * 0.3, r * 0.3), paintMat(C, sand)); c.position.set(x + Math.cos(a) * r * 0.82, h + r * 0.08, z + Math.sin(a) * r * 0.82); c.castShadow = true; g.add(c); parts.push(c); } towers.push(parts); };
-  tower(0, 0, 0.13, 0.42); tower(-0.27, 0.12, 0.085, 0.27); tower(0.27, 0.1, 0.085, 0.25); tower(0.02, 0.3, 0.07, 0.2);
-  const door = new THREE.Mesh(new THREE.CircleGeometry(0.045, 12, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#b98c62' })); door.position.set(0.0, 0.03, 0.372); g.add(door);
-  const fp = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.22, 6), '#c99662', {}, 0); fp.position.set(0, 0.42 + 0.17 + 0.11, 0); g.add(fp);
+  const sand = { grain: 40, grainAmt: 0.3, tint: '#b98a8a', rim: 0.15 }, C = '#efc58d', WET = '#e2b27c';
+  // 0단계: 평평한 맨 모래. 삽으로 살짝 고른 자리와 손자국 몇 개
+  const patch = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), paintMat('#e9bd88', { ...sand, transparent: true, opacity: 0.55 })); patch.rotation.x = -Math.PI / 2; patch.position.y = 0.004; g.add(patch);
+  for (const [x, z, r] of [[-0.18, 0.2, 0.035], [0.12, 0.26, 0.03], [0.24, -0.1, 0.028]]) { const d = new THREE.Mesh(new THREE.CircleGeometry(r, 12), paintMat('#cf9f6e', { transparent: true, opacity: 0.45 })); d.rotation.x = -Math.PI / 2; d.position.set(x, 0.006, z); d.scale.y = 1.4; g.add(d); }
+  const stage = [1, 2, 3, 4, 5].map(() => { const s = new THREE.Group(); g.add(s); return s; });
+  // 1단계: 젖은 모래를 쌓아 올린 낮은 더미
+  const pile = mesh(new THREE.SphereGeometry(0.3, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), WET, sand, 0.005); pile.scale.set(1.1, 0.42, 1.1); stage[0].add(pile);
+  const lumps = new THREE.Group(); stage[0].add(lumps);
+  for (const [x, z] of [[0.3, 0.12], [-0.28, 0.18], [0.05, 0.34]]) { const b = mesh(new THREE.SphereGeometry(0.07, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), WET, sand, 0.004); b.scale.y = 0.6; b.position.set(x, 0, z); lumps.add(b); }
+  // 2단계: 둥근 성벽
+  const wall = mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.16, 20), C, sand, 0.005); wall.position.y = 0.08; stage[1].add(wall);
+  // 3단계: 가운데 큰 탑 몸통과 문
+  const towerBody = (grp, x, z, r, h) => { const t = mesh(new THREE.CylinderGeometry(r * 0.9, r, h, 14), C, sand, 0.005); t.position.set(x, h / 2, z); grp.add(t); };
+  const towerTop = (grp, x, z, r, h) => {
+    const roof = mesh(new THREE.ConeGeometry(r * 1.05, r * 1.3, 14), '#f3d09c', sand, 0.005); roof.position.set(x, h + r * 0.62, z); grp.add(roof);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const c = new THREE.Mesh(new THREE.BoxGeometry(r * 0.3, r * 0.3, r * 0.3), paintMat(C, sand)); c.position.set(x + Math.cos(a) * r * 0.82, h + r * 0.08, z + Math.sin(a) * r * 0.82); c.castShadow = true; grp.add(c); } };
+  towerBody(stage[2], 0, 0, 0.13, 0.42);
+  const door = new THREE.Mesh(new THREE.CircleGeometry(0.045, 12, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#b98c62' })); door.position.set(0.0, 0.03, 0.372); stage[2].add(door);
+  // 4단계: 작은 탑 셋
+  const small = [[-0.27, 0.12, 0.085, 0.27], [0.27, 0.1, 0.085, 0.25], [0.02, 0.3, 0.07, 0.2]];
+  for (const t of small) towerBody(stage[3], ...t);
+  // 5단계: 지붕과 톱니 장식, 깃발 → 완성
+  for (const t of [[0, 0, 0.13, 0.42], ...small]) towerTop(stage[4], ...t);
+  const fp = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.22, 6), '#c99662', {}, 0); fp.position.set(0, 0.42 + 0.17 + 0.11, 0); stage[4].add(fp);
   const fg = new THREE.PlaneGeometry(0.13, 0.08, 6, 1); fg.translate(0.065, 0, 0);
-  const flag = new THREE.Mesh(fg, paintMat('#ee8f78', { side: THREE.DoubleSide, grain: 20 })); flag.position.set(0, 0.42 + 0.17 + 0.17, 0); flag.castShadow = true; g.add(flag);
-  // 양동이, 삽
+  const flag = new THREE.Mesh(fg, paintMat('#ee8f78', { side: THREE.DoubleSide, grain: 20 })); flag.position.set(0, 0.42 + 0.17 + 0.17, 0); flag.castShadow = true; stage[4].add(flag);
+  // 양동이, 삽 (늘 곁에)
   const bucket = mesh(new THREE.CylinderGeometry(0.105, 0.08, 0.16, 18, 1, true), '#74b9c4', { grain: 22, side: THREE.DoubleSide }); bucket.position.set(0.55, 0.08, 0.28); g.add(bucket);
   const bsand = new THREE.Mesh(new THREE.CircleGeometry(0.098, 16), paintMat(C, sand)); bsand.rotation.x = -Math.PI / 2; bsand.position.set(0.55, 0.14, 0.28); g.add(bsand);
   const bh = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.007, 6, 18, Math.PI), paintMat('#fbf3e6')); bh.position.set(0.55, 0.16, 0.28); bh.rotation.x = -0.5; g.add(bh);
   const sh = new THREE.Group(); sh.position.set(0.36, 0.02, 0.52); sh.rotation.set(0, 0.9, 0);
   const hd = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8), '#f2c35f', {}, 0.004); hd.rotation.z = Math.PI / 2; sh.add(hd);
   const bl = mesh(new THREE.BoxGeometry(0.1, 0.012, 0.075), '#f2c35f', {}, 0.004); bl.position.x = 0.15; sh.add(bl); g.add(sh);
-  // S11: 읽은 시간만큼 가운데 탑이 한 층씩 높아짐
-  const tierG = new THREE.Group(); g.add(tierG); const lift = [...towers[0], fp, flag].map((o) => [o, o.position.y]);
-  g.userData.setLevel = (n) => {
-    n = Math.max(0, Math.min(6, n | 0)); while (tierG.children.length) tierG.remove(tierG.children[0]);
-    for (let i = 0; i < n; i++) { const r = 0.12 - i * 0.008; const d = mesh(new THREE.CylinderGeometry(r * 0.92, r, 0.1, 14), i % 2 ? '#f3d09c' : C, sand, 0.005); d.position.set(0, 0.42 + 0.05 + i * 0.1, 0); tierG.add(d); }
-    for (const [o, y] of lift) o.position.y = y + n * 0.1;
+  let level = 5, grow = null;
+  // 단계: 0 맨 모래 → 1 모래 더미 → 2 성벽 → 3 큰 탑 → 4 작은 탑 → 5 지붕·깃발(완성). 새로 생긴 단계는 아래에서 솟아오른다
+  g.userData.setLevel = (n, { animate = false } = {}) => {
+    n = Math.max(0, Math.min(5, n | 0)); const prev = level; level = n;
+    stage.forEach((s, i) => { s.visible = i < n; s.scale.set(1, 1, 1); });
+    stage[0].visible = n === 1; lumps.visible = n === 1;      // 성벽을 쌓으면 더미는 그 안으로 들어간다
+    grow = animate && n > prev && n >= 1 ? { s: stage[n - 1], t: 0 } : null; if (grow) grow.s.scale.set(1, 0.01, 1);
+    patch.material.opacity = n === 0 ? 0.7 : 0.4;
   };
+  g.userData.getLevel = () => level;
   const pos = fg.attributes.position, base = Float32Array.from(pos.array);
-  g.userData.update = (t) => { for (let i = 0; i < pos.count; i++) { const x = base[i * 3]; pos.setZ(i, Math.sin(x * 40 - t * 5) * 0.012 * (x / 0.13)); } pos.needsUpdate = true; };
+  g.userData.update = (t, dt = 0.016) => {
+    if (grow) { grow.t = Math.min(1, grow.t + Math.min(0.1, dt) / 1.4); const k = 1 - Math.pow(1 - grow.t, 3); grow.s.scale.set(1, Math.max(0.01, k * (1 + 0.12 * Math.sin(grow.t * Math.PI))), 1); if (grow.t >= 1) { grow.s.scale.set(1, 1, 1); grow = null; } }
+    if (level < 5) return; for (let i = 0; i < pos.count; i++) { const x = base[i * 3]; pos.setZ(i, Math.sin(x * 40 - t * 5) * 0.012 * (x / 0.13)); } pos.needsUpdate = true; };
   return g;
 }
 

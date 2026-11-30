@@ -47,13 +47,13 @@ export function createJournal({ onFull } = {}) {
       return add({ kind: 'shell', shell, ref: note.ref, title: note.title, text: note.text });
     },
     remove(id) { list = list.filter((x) => x.id !== id); save(); },
-    exportFile() {
-      const blob = new Blob([JSON.stringify({ app: 'padoseojae', v: 1, exported: new Date().toISOString(), entries: list }, null, 1)], { type: 'application/json' });
+    exportFile(extra = {}) {
+      const blob = new Blob([JSON.stringify({ app: 'padoseojae', v: 1, exported: new Date().toISOString(), entries: list, ...extra }, null, 1)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
       a.download = `파도서재-남긴글-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     },
-    async importFile(file) {
+    async importFile(file, onData) {
       const data = JSON.parse(await file.text());
       const entries = Array.isArray(data) ? data : data?.entries;
       if (!Array.isArray(entries)) throw new Error('파도서재 파일이 아니에요');
@@ -62,7 +62,7 @@ export function createJournal({ onFull } = {}) {
         if (!e || !['sand', 'shell', 'wish'].includes(e.kind) || have.has(e.id)) continue;
         list.push({ ...e, id: e.id || uid(), at: +e.at || Date.now() }); have.add(e.id); n++;
       }
-      list.sort((a, b) => a.at - b.at); save(); return n;
+      list.sort((a, b) => a.at - b.at); save(); onData?.(data); return n;
     },
   };
 }

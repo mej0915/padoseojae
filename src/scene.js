@@ -233,7 +233,7 @@ export function createScene(canvas, audio = null) {
   const warmEm = new THREE.Color('#ffc874');
   // S7: 소품을 줄여 여백을 둔다 (돗자리 하나, 탁자, 모래성, 팻말, 바위, 조개 4개, 조약돌 몇 개, 풀 두 포기, 꽃게 한 마리)
   put(PR.createTable(), 255, 812, 150, 828, 0.85);
-  const castle = put(PR.createCastle(), 545, 880, 168, 985, 0.72, -0.3);     // 세로 화면에서는 모래성을 빼서 여백을 둠
+  const castle = put(PR.createCastle(), 545, 880, 168, 985, 0.72, -0.3);     // 읽은 시간만큼 맨 모래에서 쌓아 올리는 내 모래성 (누르면 스탬프 판)
   put(PR.createRocks(), -600, 776, -250, 760, 0.35);
   put(PR.createStarfish('#ef8466'), -470, 935, -232, 940, 0.85, 0.4);
   // 내 조개 4개: 앞쪽 빈 모래에 넉넉히 떨어뜨려 놓아 손가락으로도 누르기 쉽게 (무대 좌표, 가로 화면 / 세로 화면)
@@ -405,9 +405,11 @@ export function createScene(canvas, audio = null) {
       if (best) setView('focus', best); return;
     }
     if (view === 'seat') {      // S7: 내 자리에서 바로 조개 누르기
-      const i = shellAt(mx, my); if (i >= 0) { shellHop[i] = 1; pick.onShell?.(i); return; }
+      tmp2.copy(castle.position).setY(0.15); const [kx, ky] = screenOf(tmp2), kd = Math.hypot(kx - mx, ky - my), kOn = kd < Math.max(56, Math.min(W, H) * 0.085);   // 모래성 누르면 스탬프 판
+      const i = shellAt(mx, my); if (i >= 0) { const [sx, sy] = screenOf(shells[i].position); if (!kOn || Math.hypot(sx - mx, sy - (my + 6)) < kd) { shellHop[i] = 1; pick.onShell?.(i); return; } }
       for (const cr of [crab, crab2]) { if (!cr.visible) continue; const [cx, cy] = screenOf(cr.userData.worldPos(tmp2)); if (Math.hypot(cx - mx, cy - my) < Math.max(50, Math.min(W, H) * 0.075)) { cr.userData.poke(); pick.onCrab?.(cx, cy, cr === crab2); return; } }   // S10: 꽃게 누르면 말풍선
       if (bottle.visible) { tmp2.copy(bottle.position).setY(0.06); const [bx, by] = screenOf(tmp2); if (Math.hypot(bx - mx, by - my) < Math.max(58, Math.min(W, H) * 0.09)) { pick.onBottle?.(); return; } }
+      if (kOn) { pick.onCastle?.(); return; }
       return;
     }
     if (view === 'focus') {     // 조개 누르기 (작은 화면에서도 누르기 쉽게 넉넉히)
@@ -618,7 +620,7 @@ export function createScene(canvas, audio = null) {
     setNightTarget: (v) => { dusk.to = v; if (dusk.nightForced === null) dusk.nightForced = dusk.night; if (v === 0) dusk.forced = 0; },
     setFire: (on) => { fireWant = on && dusk.night > 0.25 ? 1 : 0; return fireWant === 1; }, get fireOn() { return fireWant === 1; },
     showBottle: (on) => { bottle.visible = on; }, get bottleVisible() { return bottle.visible; },
-    setCastleLevel: (n) => castle.userData.setLevel(n), addCrabFriend: () => { crab2.visible = true; },
+    setCastleLevel: (n, o) => castle.userData.setLevel(n, o), addCrabFriend: () => { crab2.visible = true; },
     Q, qName, renderer, camera, refCam, beach, look, setLook, stampTest, groundFromStage, screenOf, stageOf,
     objects: { crab, shells, pebbles, parasol, seal }, motion,
     get layoutInfo() { return L; }, get wave() { return wave; }, get simT() { return simT; },

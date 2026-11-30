@@ -17,8 +17,8 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://mej0915.github.io/padoseojae/og.jpg?v=2" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Nanum+Pen+Script&display=swap" />
-  <script type="module" crossorigin src="./assets/index-CjlKlEVS.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DXZOtiQm.css">
+  <script type="module" crossorigin src="./assets/index-SgAKQaxJ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Dbifdfyv.css">
 </head>
 <body>
   <main id="app">
@@ -152,6 +152,7 @@
           <button type="button" data-jf="wish" aria-pressed="false">소원</button>
         </div>
         <p class="hint" id="jr-count"></p>
+        <button type="button" id="jr-castle" class="jr-castle">🏰 모래성 스탬프 보기</button>
         <ul class="jr-list" id="jr-list"></ul>
         <p class="hint">다른 기기로 옮기거나 따로 보관하려면 파일로 내보내 두세요</p>
         <input type="file" id="jr-file" accept=".json,application/json" hidden />
@@ -160,6 +161,19 @@
           <button type="button" id="jr-export">파일로 내보내기</button>
           <button type="button" id="jr-close" class="main">닫기</button>
         </div>
+      </div>
+    </section>
+
+    <section class="dlg" id="dlg-castle" hidden role="dialog" aria-label="모래성 스탬프">
+      <div class="card castlecard">
+        <h2>🏰 모래성 스탬프</h2>
+        <p class="castle-now" id="castle-now"></p>
+        <div class="castle-bar" id="castle-bar" role="progressbar" aria-label="모래성 쌓은 정도 (분)" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i><span></span><span></span><span></span><span></span><span></span></div>
+        <p class="hint" id="castle-left"></p>
+        <p class="castle-count" id="castle-count"></p>
+        <ul class="castle-stamps" id="castle-stamps"></ul>
+        <p class="hint">이 화면을 펴 두고 읽은 시간만큼 쌓여요. 맨 모래에서 20분마다 한 단계, 100분이면 완성!</p>
+        <div class="btns"><button type="button" id="castle-close" class="main">닫기</button></div>
       </div>
     </section>
 
