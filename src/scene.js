@@ -567,9 +567,9 @@ export function createScene(canvas, audio = null) {
     { const [lx, ly] = screenOf(tmp2); finishU.uLamp0.value.set(lx / Wa, 1 - ly / H, 0.32 * Math.min(1, H / W * 1.6, W / H * 1.15)); }
     { tmp2.set(parasol.position.x, 1.3, parasol.position.z); const [px2, py2] = screenOf(tmp2); finishU.uLamp1.value.set(px2 / Wa, 1 - py2 / H, 0.42 * Math.min(1, H / W * 1.6, W / H * 1.15)); }
     // S11 모닥불·반딧불·물가 빛
-    fire.visible = night > 0.25; if (night < 0.25) fireWant = 0;
+    if (night < 0.25) fireWant = 0;   // 낮에도 불 꺼진 모닥불 자리(돌·장작)는 남겨 둠
     fireK += (fireWant - fireK) * Math.min(1, camDt * 1.5); fire.userData.setOn(fireK);
-    fire.userData.glowAt.getWorldPosition(tmp2); fireGlow.position.copy(tmp2); fireGlow.material.opacity = fireK * (0.55 + 0.15 * Math.sin(simT * 9.1) * Math.sin(simT * 3.7));
+    fire.userData.glowAt.getWorldPosition(tmp2); fireGlow.position.copy(tmp2); fireGlow.material.opacity = fireK * (0.36 + 0.1 * Math.sin(simT * 9.1) * Math.sin(simT * 3.7));
     { const [fx, fy] = screenOf(tmp2); finishU.uLamp2.value.set(fx / Wa, 1 - fy / H, 0.5 * Math.min(1, H / W * 1.6, W / H * 1.15) * fireK); }
     { const fp = flyPts.geometry.attributes.position.array, fa = flyPts.geometry.attributes.aA.array, kF = ss((night - 0.5) / 0.4); flies.forEach((u, i) => { fp[i * 3] = u.x + Math.sin(simT * u.sp + u.ph) * 0.5; fp[i * 3 + 1] = u.y + Math.sin(simT * u.sp * 1.7 + u.ph * 2) * 0.2; fp[i * 3 + 2] = u.z + Math.cos(simT * u.sp * 0.8 + u.ph) * 0.4; fa[i] = kF * Math.max(0, Math.sin(simT * 1.3 + u.ph * 3)) ** 2; });
       const sp = shorePts.geometry.attributes.position.array, sa = shorePts.geometry.attributes.aA.array, kS = ss((night - 0.4) / 0.4) * (0.25 + 0.75 * (wave.wash || 0)); shore.forEach((u, i) => { sp[i * 3] = u.base.x; sp[i * 3 + 1] = u.base.y; sp[i * 3 + 2] = u.base.z; sa[i] = kS * (0.5 + 0.5 * Math.sin(simT * 3 + u.ph)); });

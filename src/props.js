@@ -251,11 +251,11 @@ export function createCampfire() {
   for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; const s = mesh(new THREE.DodecahedronGeometry(0.06 + rnd() * 0.02, 0), i % 2 ? '#9c8d86' : '#b3a39a', { grain: 30 }, 0.004); s.scale.y = 0.65; s.position.set(Math.cos(a) * 0.24, 0.03, Math.sin(a) * 0.24); s.rotation.set(rnd(), rnd() * 3, rnd()); g.add(s); }
   const ash = new THREE.Mesh(new THREE.CircleGeometry(0.2, 20), new THREE.MeshBasicMaterial({ color: '#5b4a44' })); ash.rotation.x = -Math.PI / 2; ash.position.y = 0.006; g.add(ash);
   for (let i = 0; i < 4; i++) { const l = mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.36, 8), i % 2 ? '#8a5a3c' : '#9b6a48', { grain: 26 }, 0.004); l.rotation.set(Math.PI / 2 - 0.35, (i / 4) * Math.PI * 2 + 0.3, 0); l.position.y = 0.07; g.add(l); }
-  const fireMat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending });
-  const flames = [['#ff7a2e', 0.85, 0.13, 0.34], ['#ffb347', 0.8, 0.09, 0.27], ['#fff1b0', 0.9, 0.05, 0.17]].map(([c, o, r, h], i) => {
+  const fireMat = (c, o, add) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });   // 바깥 불꽃은 보통 섞기: 불빛 번짐에 묻혀 사라지지 않게
+  const flames = [['#f2541b', 0.88, 0.13, 0.36], ['#ff9a2e', 0.9, 0.09, 0.28], ['#fff1b0', 0.9, 0.05, 0.17]].map(([c, o, r, h], i) => {
     const geo = new THREE.ConeGeometry(r, h, 10, 4, true); const p = geo.attributes.position;
     for (let k = 0; k < p.count; k++) { const y = p.getY(k); p.setX(k, p.getX(k) * (1 + 0.25 * Math.sin(y * 18 + i))); }
-    const m = new THREE.Mesh(geo, fireMat(c, o)); m.position.y = 0.08 + h / 2; m.userData.h = h; g.add(m); return m;
+    const m = new THREE.Mesh(geo, fireMat(c, o, i === 2)); m.renderOrder = 4 + i; m.position.y = 0.08 + h / 2; m.userData.h = h; g.add(m); return m;
   });
   /* S12: 불티 14개를 점 묶음 하나로 (그리기 1번) */
   const sparks = Array.from({ length: 14 }, () => ({ t: rnd() * 2, x: 0, z: 0 }));
