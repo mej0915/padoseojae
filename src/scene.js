@@ -197,7 +197,7 @@ export function createScene(canvas, audio = null) {
       blinkT -= dt; if (blinkT < -0.13) blinkT = 2.4 + Math.random() * 3.4 + (Math.random() < 0.2 ? -2.1 : 0);   // 가끔 두 번 연달아 깜빡
       const closed = motion.state.eyes > 0.5 || blinkT < 0;
       const sleepy = motion.state.eyes <= 0.5 || motion.state.sleepy; for (const l of SX.lids) { l.visible = closed; l.rotation.z = sleepy ? Math.PI : 0; l.position.y = sleepy ? 0.178 : 0.162; } for (const e of SX.eyes) e.visible = !closed;
-      SX.mug.visible = !!motion.state.show.mug; SX.leaf.visible = !!motion.state.show.leaf; SX.skewer.visible = !!motion.state.show.skewer;
+      SX.mug.visible = !!motion.state.show.mug; SX.wine.visible = !!motion.state.show.wine; { const b = motion.state.blush || 0; for (const m of SX.blushes) { m.material.opacity = 0.45 + 0.5 * b; m.material.color.setRGB(0.95, 0.63 - 0.3 * b, 0.63 - 0.3 * b); m.scale.set(1 + 0.45 * b, 0.7 + 0.35 * b, 1); } } SX.leaf.visible = !!motion.state.show.leaf; SX.skewer.visible = !!motion.state.show.skewer;
     } };
   const chars = [sealChar], charIdx = 0;
   function toggleItem(id) { worn[id] = !worn[id]; applyWorn(); return worn[id]; }
@@ -405,14 +405,8 @@ export function createScene(canvas, audio = null) {
       for (const sp of spots) { const d = Math.hypot(gHit.x - sp.x, gHit.z - sp.z); if (d < bd) { bd = d; best = sp; } }
       if (best) setView('focus', best); return;
     }
-    if (view === 'seat') {      // S7: 내 자리에서 바로 조개 누르기
-      tmp2.copy(castle.position).setY(0.15); const [kx, ky] = screenOf(tmp2), kd = Math.hypot(kx - mx, ky - my), kOn = kd < Math.max(56, Math.min(W, H) * 0.085);   // 모래성 누르면 스탬프 판
-      const i = shellAt(mx, my); if (i >= 0) { const [sx, sy] = screenOf(shells[i].position); if (!kOn || Math.hypot(sx - mx, sy - (my + 6)) < kd) { shellHop[i] = 1; pick.onShell?.(i); return; } }
-      for (const cr of [crab, crab2]) { if (!cr.visible) continue; const [cx, cy] = screenOf(cr.userData.worldPos(tmp2)); if (Math.hypot(cx - mx, cy - my) < Math.max(50, Math.min(W, H) * 0.075)) { cr.userData.poke(); pick.onCrab?.(cx, cy, cr === crab2); return; } }   // S10: 꽃게 누르면 말풍선
-      if (notebook.visible) { tmp2.copy(notebook.position).setY(0.03); const [nx, ny] = screenOf(tmp2); if (Math.hypot(nx - mx, ny - my) < Math.max(52, Math.min(W, H) * 0.08)) { pick.onNotebook?.(); return; } }
-      if (bottle.visible) { tmp2.copy(bottle.position).setY(0.06); const [bx, by] = screenOf(tmp2); if (Math.hypot(bx - mx, by - my) < Math.max(58, Math.min(W, H) * 0.09)) { pick.onBottle?.(); return; } }
-      if (kOn) { pick.onCastle?.(); return; }
-      return;
+    if (view === 'seat') {      // 내 자리: 누른 곳에서 가장 가까운 물건 하나만 (반경 안에서, 반경 대비 거리가 가장 짧은 것)
+      const t = seatTargetAt(mx, my); if (t) t.fire(); return;
     }
     if (view === 'focus') {     // 조개 누르기 (작은 화면에서도 누르기 쉽게 넉넉히)
       let best = null, bd = 56;
@@ -421,8 +415,19 @@ export function createScene(canvas, audio = null) {
       best?.();
     }
   });
+  // 내 자리 화면에서 누를 수 있는 물건들: 화면 위 중심점과 누름 반경(css px). 손가락으로도 누르기 쉽게 최소 44px
+  function seatTargets() {
+    const R = (k, min) => Math.max(min, Math.min(innerWidth, innerHeight) * k), list = [];
+    shells.forEach((sh, i) => { tmp2.copy(sh.position).setY(0.04); const [x, y] = screenOf(tmp2); list.push({ x, y, r: R(0.085, 44), shell: i, fire: () => { shellHop[i] = 1; pick.onShell?.(i); } }); });
+    for (const cr of [crab, crab2]) { if (!cr.visible) continue; const [x, y] = screenOf(cr.userData.worldPos(tmp2)); list.push({ x, y, r: R(0.08, 44), fire: () => { cr.userData.poke(); pick.onCrab?.(x, y, cr === crab2); } }); }
+    if (notebook.visible) { tmp2.copy(notebook.position).setY(0.03); const [x, y] = screenOf(tmp2); list.push({ x, y, r: R(0.09, 48), fire: () => pick.onNotebook?.() }); }
+    if (bottle.visible) { tmp2.copy(bottle.position).setY(0.06); const [x, y] = screenOf(tmp2); list.push({ x, y, r: R(0.09, 48), fire: () => pick.onBottle?.() }); }
+    if (pick.onCastle) { tmp2.copy(castle.position).setY(0.15); const [x, y] = screenOf(tmp2); list.push({ x, y, r: R(0.1, 52), fire: () => pick.onCastle?.() }); }
+    return list;
+  }
+  function seatTargetAt(mx, my) { let best = null, bs = 1; for (const t of seatTargets()) { const sc = Math.hypot(t.x - mx, t.y - my) / t.r; if (sc < bs) { bs = sc; best = t; } } return best; }
   function shellAt(mx, my) { let best = -1, bd = Math.max(40, Math.min(W, H) * 0.075); shells.forEach((sh, i) => { const [sx, sy] = screenOf(sh.position); const d = Math.hypot(sx - mx, sy - (my + 6)); if (d < bd) { bd = d; best = i; } }); return best; }
-  canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || view !== 'seat') { pick.hover = -1; return; } const r = canvas.getBoundingClientRect(); pick.hover = shellAt(e.clientX - r.left, e.clientY - r.top); canvas.style.cursor = pick.hover >= 0 ? 'pointer' : ''; });
+  canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || view !== 'seat') { pick.hover = -1; return; } const r = canvas.getBoundingClientRect(); const t = seatTargetAt(e.clientX - r.left, e.clientY - r.top); pick.hover = t && t.shell != null ? t.shell : -1; canvas.style.cursor = t ? 'pointer' : ''; });
   canvas.addEventListener('pointerdown', (e) => { tap = { x: e.clientX, y: e.clientY }; if (view !== 'bird') return; drag = { x: e.clientX, y: e.clientY, tx: look.tx, ty: look.ty }; canvas.setPointerCapture?.(e.pointerId); });
   canvas.addEventListener('pointermove', (e) => {
     if (!drag) return;

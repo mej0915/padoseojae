@@ -134,7 +134,7 @@ export function createSeal() {
     head.add(eye);
     const blush = new THREE.Mesh(new THREE.CircleGeometry(0.034, 18), new THREE.MeshBasicMaterial({ color: '#f2a0a0', transparent: true, opacity: 0.45, depthWrite: false }));
     blush.position.set(s * 0.15, 0.11, -0.195); blush.rotation.y = Math.PI + s * -0.62; blush.scale.y = 0.7;
-    head.add(blush);
+    blush.name = s < 0 ? 'blushL' : 'blushR'; head.add(blush);
     const puff = part(new THREE.SphereGeometry(0.048, 18, 12), cream, s < 0 ? 'muzzleL' : 'muzzleR', { outline: false });
     puff.position.set(s * 0.038, 0.095, -0.222); puff.scale.set(1, 0.85, 0.7);
     head.add(puff);
@@ -197,6 +197,15 @@ export function createSeal() {
     const hd = part(new THREE.TorusGeometry(0.026, 0.008, 6, 12, Math.PI), paintMat('#fbf3e6'), 'mug-handle'); hd.position.x = 0.05; hd.rotation.z = -Math.PI / 2; mug.add(hd);
     const tea = new THREE.Mesh(new THREE.CircleGeometry(0.045, 16), new THREE.MeshBasicMaterial({ color: '#9a6240' })); tea.rotation.x = -Math.PI / 2; tea.position.y = 0.042; mug.add(tea); }
   mug.position.set(0.0, -0.2, -0.04); mug.rotation.set(-2.3, 0, 0); mug.visible = false; armR.add(mug);
+  // 와인잔: 오른 지느러미에 쥠 (머그와 같은 자리, 잔 축 = y)
+  const wine = new THREE.Group(); wine.name = 'wine';
+  { const glassMat = new THREE.MeshToonMaterial({ color: '#eef8fa', transparent: true, opacity: 0.45, depthWrite: false });
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.048, 18, 12, 0, Math.PI * 2, Math.PI * 0.32, Math.PI * 0.68), glassMat); bowl.position.y = 0.045; bowl.scale.set(1, 1.15, 1); wine.add(bowl);
+    const red = new THREE.Mesh(new THREE.SphereGeometry(0.044, 16, 10, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), new THREE.MeshBasicMaterial({ color: '#9b2340' })); red.renderOrder = 3; red.position.y = 0.045; red.scale.set(1, 1.1, 1); wine.add(red);
+    const top = new THREE.Mesh(new THREE.CircleGeometry(0.043, 16), new THREE.MeshBasicMaterial({ color: '#a8294a' })); top.rotation.x = -Math.PI / 2; top.position.y = 0.045; top.renderOrder = 3; wine.add(top);
+    const stem = part(new THREE.CylinderGeometry(0.006, 0.007, 0.075, 8), glassMat, 'wine-stem', { outline: false }); stem.position.y = -0.03; wine.add(stem);
+    const foot = part(new THREE.CylinderGeometry(0.032, 0.034, 0.006, 16), glassMat, 'wine-foot', { outline: false }); foot.position.y = -0.068; wine.add(foot); }
+  wine.position.set(0.0, -0.21, -0.05); wine.rotation.set(-2.3, 0, 0); wine.scale.setScalar(1.45); wine.visible = false; armR.add(wine);
   const leaf = new THREE.Group(); leaf.name = 'leaf'; leaf.rotation.y = -0.4; book.add(leaf);
   { const pg = part(new THREE.BoxGeometry(0.145, 0.195, 0.004), pageMat, 'leaf-page'); pg.position.set(0.078, 0, 0.015); leaf.add(pg); }
   leaf.visible = false;
@@ -239,5 +248,5 @@ export function createSeal() {
     return K.name;
   }
 
-  return { group, body, skeleton, bones: { root, spine, head, armL, armR, footL, footR, book }, slots, extras: { lids, eyes, mug, leaf, blanket, glasses, shawl, skewer }, setKind, get kind() { return kind; }, KINDS };
+  return { group, body, skeleton, bones: { root, spine, head, armL, armR, footL, footR, book }, slots, extras: { lids, eyes, mug, wine, blushes: [head.getObjectByName('blushL'), head.getObjectByName('blushR')], leaf, blanket, glasses, shawl, skewer }, setKind, get kind() { return kind; }, KINDS };
 }

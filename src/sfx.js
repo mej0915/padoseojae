@@ -48,6 +48,10 @@ export function createSfx(audio) {
     snore() { if (!ok()) return; const t = now(); for (const d of [0, 1.55]) { burst(t + d, 1.1, { type: 'lowpass', f0: 380, f1: 180, q: 1.2, gain: 0.2, attack: 0.45 }); const c = audio.ctx, o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 62 + d * 6; f.type = 'lowpass'; f.frequency.value = 260; g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.04, t + d + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 1.1); o.connect(f); f.connect(g); g.connect(audio.sfxBus); o.start(t + d); o.stop(t + d + 1.2); } },
     /** 화들짝 깸: 뀩! */
     wake() { if (!ok()) return; const t = now(); voice(t, [[0, 700], [0.08, 1150], [0.16, 980]], 0.07, 0); this.plop(); },
+    /** 와인: 딸꾹! */
+    hic() { if (!ok()) return; const t = now(); voice(t, [[0, 520], [0.05, 980], [0.1, 760]], 0.06, 0); burst(t, 0.05, { type: 'lowpass', f0: 900, f1: 400, q: 1, gain: 0.12, attack: 0.004 }); },
+    /** 와인: 몸이 스르르 퍼지며 내쉬는 긴 숨 */
+    melt() { if (!ok()) return; const t = now(); burst(t, 1.6, { type: 'lowpass', f0: 520, f1: 200, q: 0.8, gain: 0.16, attack: 0.3 }); voice(t + 0.1, [[0, 520], [0.6, 420], [1.2, 330]], 0.035, 4); },
     /** 지느러미 박수 한 번 */
     pat() { if (!ok()) return; const t = now(); burst(t, 0.08, { type: 'lowpass', f0: 1800, f1: 600, q: 0.7, gain: 0.42, attack: 0.004 }); tone(t, 230, 0.07, 0.08); },
     /** 기분 좋은 물범 목소리: 꾸우~ */

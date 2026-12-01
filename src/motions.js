@@ -159,6 +159,35 @@ export const MOTIONS = {
       'spine.scale': (t) => [0.02 * bump(t, 4.7, 0.2), -0.03 * bump(t, 4.7, 0.2), 0.02 * bump(t, 4.7, 0.2)],
     }); } },
 
+  // 와인 한 잔 — 잔을 들어 짠, 홀짝홀짝 → 볼이 발그레 → 꾸벅꾸벅 졸다가 → 몸이 스르르 녹아 퍼짐 → 퍼뜩 깨서 벌떡 일어났다가 다시 앉음
+  wine: { D: 12.6, show: { wine: [0.25, 3.35] },
+    sleepy: (t) => t > 3.6 && t < 8.95,
+    eyes: (t) => (t < 3.6 ? env(t, 1.25, 1.4, 2.5, 2.7) : seg(t, 3.9, 4.6) * (1 - seg(t, 8.9, 8.98))),
+    blush: (t) => seg(t, 2.4, 3.8) * (1 - seg(t, 10.8, 12.4)),
+    cues: [[0.75, 'clink'], [1.3, 'sip'], [2.0, 'sip'], [2.65, 'ahh'], [3.6, 'hic'], [4.7, 'snore'], [7.1, 'melt'], [8.9, 'wake'], [9.35, 'flap'], [11.9, 'plop']],
+    clip: () => {
+      const D = 12.6, down = (t) => env(t, 0.0, 0.5, 11.2, 12.2), lift = (t) => env(t, 0.3, 1.1, 2.75, 3.3), sip = (t) => env(t, 1.2, 1.45, 1.7, 1.85) + env(t, 1.9, 2.15, 2.4, 2.6);
+      const sway = (t) => env(t, 3.2, 3.8, 8.6, 8.9) * Math.sin((t - 3.2) * 2.1);
+      const nod = (t) => 0.18 * env(t, 4.3, 4.9, 5.0, 5.35) + 0.32 * env(t, 5.6, 6.4, 6.6, 6.9) + 0.1 * env(t, 4.0, 4.6, 8.7, 8.95);
+      const melt = (t) => env(t, 6.9, 8.2, 8.88, 8.96);                       // 몸이 스르르 퍼짐 → 깨는 순간 확 돌아옴
+      const jolt = (t) => (t < 8.9 ? 0 : Math.exp(-(t - 8.9) * 3.2) * Math.cos((t - 8.9) * 10) * (1 - seg(t, 10.0, 10.6)));
+      const up = (t) => env(t, 9.2, 9.8, 10.9, 11.8);                         // 벌떡 일어남
+      const shake = (t) => env(t, 10.0, 10.2, 10.8, 11.0) * Math.sin((t - 10.0) * 17);
+      const hic = (t) => bump(t, 3.62, 0.06);
+      return clipFrom('wine', D, {
+        ...bookDown(down),
+        'armR.quaternion': (t) => [0.95 * lift(t) + 0.18 * sip(t) - 0.35 * melt(t) + 0.6 * up(t), 0, -0.5 * lift(t) + 0.45 * melt(t) + 0.9 * up(t)],
+        'armL.quaternion': (t) => [-0.25 * down(t) - 0.35 * melt(t) + 0.6 * up(t), 0, -0.45 * melt(t) - 0.9 * up(t)],
+        'head.quaternion': (t) => [0.32 * lift(t) + 0.14 * sip(t) - nod(t) - 0.12 * melt(t) + 0.14 * Math.max(0, jolt(t)) + 0.12 * up(t), -0.06 * lift(t) + 0.22 * shake(t), 0.08 * sway(t) + 0.28 * melt(t)],
+        'spine.quaternion': (t) => [0.05 * sip(t) - 0.3 * nod(t) - 0.1 * melt(t), 0, 0.05 * sway(t) + 0.12 * melt(t)],
+        'spine.scale': (t) => [0.1 * melt(t) - 0.03 * up(t) + 0.02 * bump(t, 2.7, 0.2), -0.13 * melt(t) + 0.07 * Math.max(0, jolt(t)) + 0.1 * up(t) + 0.05 * hic(t), 0.08 * melt(t)],
+        'root.position': (t) => [0, -0.035 * melt(t) + 0.05 * Math.max(0, jolt(t)) + 0.11 * up(t) + 0.02 * hic(t), 0],
+        'footL.quaternion': (t) => [0.25 * melt(t) - 0.5 * up(t), 0, 0.2 * melt(t)], 'footR.quaternion': (t) => [0.25 * melt(t) - 0.5 * up(t), 0, -0.2 * melt(t)],
+        'eyeL.scale': (t) => [0.3 * Math.max(0, jolt(t)), 0.5 * Math.max(0, jolt(t)), 0],
+        'eyeR.scale': (t) => [0.3 * Math.max(0, jolt(t)), 0.5 * Math.max(0, jolt(t)), 0],
+      });
+    } },
+
   startle: { D: 2.2, cues: [], clip: () => {
     const jolt = (t) => (t < 0.12 ? sm(t / 0.12) : Math.exp(-(t - 0.12) * 3.2) * Math.cos((t - 0.12) * 11) * (1 - seg(t, 1.6, 2.2)));
     const hold = (t) => seg(t, 0, 0.1) * (1 - seg(t, 0.9, 1.9));
@@ -199,9 +228,9 @@ export function createMotionPlayer(root, { onCue } = {}) {
         const def = MOTIONS[cur]; t += dt;
         const cues = def.cues || [];
         while (cueI < cues.length && cues[cueI][0] <= t) { onCue?.(cues[cueI][1], cur); cueI++; }
-        state.eyes = def.eyes ? def.eyes(t) : 0; state.sleepy = !!def.sleepy;
+        state.eyes = def.eyes ? def.eyes(t) : 0; state.sleepy = typeof def.sleepy === 'function' ? def.sleepy(t) : !!def.sleepy; state.blush = def.blush ? def.blush(t) : 0;
         state.show = {}; for (const [k, [a, b]] of Object.entries(def.show || {})) state.show[k] = t >= a && t <= b;
-        if (t >= def.D) { cur = null; state.eyes = 0; state.show = {}; state.sleepy = false; }
+        if (t >= def.D) { cur = null; state.eyes = 0; state.show = {}; state.sleepy = false; state.blush = 0; }
       }
       readW += ((cur ? 0.35 : 1) - readW) * Math.min(1, dt * 3);      // 동작 중에는 읽기 흔들림을 줄여 겹침을 막음
       actions.read.setEffectiveWeight(readW);

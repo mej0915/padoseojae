@@ -3,12 +3,15 @@
 const ASPECT = 4 / 3;
 export function createWidePan(S, canvas, { onFirstWide } = {}) {
   const R = S.renderer, PR0 = R.getPixelRatio();   // 넓게 그릴 때는 화소 밀도를 조금 낮춰 폰이 버거워하지 않게
+  let lockW = 0, lockH = 0;
   let active = false, pan = 0, max = 0, drag = null, vel = 0, raf = 0, told = false;
   const clamp = (v) => Math.max(-max, Math.min(max, v));
   const apply = () => { canvas.style.transform = active ? `translateX(calc(-50% + ${pan.toFixed(1)}px))` : ''; };
   function size() {
     const app = canvas.parentElement, vw = app.clientWidth || innerWidth, vh = app.clientHeight || innerHeight;
-    const want = vw / vh < 1 && S.view === 'seat', w = want ? Math.round(vh * ASPECT) : 0;
+    // 주소창이 나타났다 사라질 때(높이만 조금 바뀜)는 폭을 그대로 둬서 화면이 늘었다 줄었다 하지 않게 한다
+    if (vw !== lockW || Math.abs(vh - lockH) > vh * 0.2) { lockW = vw; lockH = vh; } else lockH = Math.max(lockH, vh);
+    const want = vw / vh < 1 && S.view === 'seat', w = want ? Math.round(lockH * ASPECT) : 0;
     const was = canvas.style.width;
     active = want; max = want ? Math.max(0, (w - vw) / 2) : 0; pan = clamp(pan);
     canvas.style.width = want ? w + 'px' : ''; apply();
