@@ -8,6 +8,7 @@ import { createSfx } from './sfx.js';
 import { createJournal } from './journal.js';
 import { createNoteUI, renderMarked } from './noteui.js';
 import { createWidePan } from './widepan.js';
+import { createShare } from './share.js';
 import { FONTS, loadCustomFont, ensureFont, textToCanvas, strokesToCanvas, sandPreview, PAD_ASPECT } from './sandtext.js';
 
 const MAX_ASPECT = 1.75;
@@ -146,7 +147,7 @@ const saveNotes = () => { try { localStorage.setItem(NOTE_KEY, JSON.stringify(no
 saveNotes();
 function openShell(n, mine, who) {
   $('shell-h').textContent = !mine ? '조개 속 쪽지' : n ? '내가 남긴 쪽지' : '조개 속에 쪽지 남기기'; $('shell-title').value = n?.title || ''; $('shell-text').value = n?.text || '';
-  $('shell-who').hidden = mine; $('shell-who').textContent = mine ? '' : `${who} 님이 남긴 쪽지 (예시)`;
+  $('shell-who').hidden = mine; $('shell-who').textContent = mine ? '' : `${who} 님이 남긴 쪽지${n?.sample === false ? '' : ' (예시)'}`; share?.opened(n, mine);
   for (const id of ['shell-title', 'shell-text']) $(id).readOnly = !mine;
   $('shell-del').hidden = !mine || !n; $('shell-ok').hidden = !mine; document.querySelector('#dlg-shell .hint').hidden = !mine;
   $('dlg-shell').hidden = false;
@@ -274,8 +275,10 @@ $('shell-del').addEventListener('click', () => { delete notes[shellId]; saveNote
 $('shell-ok').addEventListener('click', () => {
   const title = $('shell-title').value.trim(), text = $('shell-text').value.trim();
   if (!title && !text) return tip('책 제목이나 남길 말을 적어 주세요');
-  const prev = notes[shellId], ref = prev?.ref || prev?.at || Date.now(); notes[shellId] = { title, text, at: Date.now(), ref }; saveNotes(); journal.putShell(shellId, { ref, title, text }); sfx.shellClose(); $('dlg-shell').hidden = true; tip('조개 속에 쪽지를 넣었어요. 반짝이는 조개를 누르면 다시 읽을 수 있어요');
+  const prev = notes[shellId], ref = prev?.ref || prev?.at || Date.now(); notes[shellId] = { title, text, at: Date.now(), ref }; saveNotes(); journal.putShell(shellId, { ref, title, text }); sfx.shellClose(); $('dlg-shell').hidden = true; tip('조개 속에 쪽지를 넣었어요. 반짝이는 조개를 누르면 다시 읽을 수 있어요'); share.saved({ title, text });
 });
+// 🌊 모두의 쪽지 (Supabase 설정이 있을 때만)
+var share = createShare({ S, tip, sfx });
 
 // ----- 품질, 가로 채움, 측정값 -----
 const order = ['low', 'mid', 'high'];

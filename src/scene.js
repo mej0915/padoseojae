@@ -627,7 +627,7 @@ export function createScene(canvas, audio = null) {
     setNightTarget: (v) => { dusk.to = v; if (dusk.nightForced === null) dusk.nightForced = dusk.night; if (v === 0) dusk.forced = 0; },
     setFire: (on) => { fireWant = on && dusk.night > 0.25 ? 1 : 0; return fireWant === 1; }, get fireOn() { return fireWant === 1; },
     showBottle: (on) => { bottle.visible = on; }, get bottleVisible() { return bottle.visible; },
-    showNotebook: (on) => { notebook.visible = on; }, get notebook() { return notebook; },
+    showNotebook: (on) => { notebook.visible = on; }, get notebook() { return notebook; }, otherShells,
     setCastleLevel: (n, o) => castle.userData.setLevel(n, o), addCrabFriend: () => { crab2.visible = true; },
     Q, qName, renderer, camera, refCam, beach, look, setLook, stampTest, groundFromStage, screenOf, stageOf,
     objects: { crab, shells, pebbles, parasol, seal }, motion,

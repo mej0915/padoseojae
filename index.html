@@ -148,15 +148,26 @@
         <p class="who" id="shell-who" hidden></p>
         <label>책 제목<input id="shell-title" type="text" maxlength="40" placeholder="읽고 있는 책" /></label>
         <label>남길 말<textarea id="shell-text" rows="4" maxlength="200" placeholder="오늘 읽은 문장이나 마음"></textarea></label>
+        <div class="share-row" id="share-row" hidden><label class="row"><input type="checkbox" id="share-on" /> 🌊 모두에게도 보이기</label><input id="share-nick" type="text" maxlength="12" placeholder="별명 (12자까지)" /></div>
         <p class="hint">쪽지는 이 기기에만 저장되고 다른 사람에게 보이지 않아요</p>
         <div class="btns">
           <button type="button" id="shell-del">지우기</button>
+          <button type="button" id="shell-report" hidden>신고</button>
           <button type="button" id="shell-cancel">닫기</button>
           <button type="button" id="shell-ok" class="main">조개에 넣기</button>
         </div>
       </div>
     </section>
 
+    <section class="dlg" id="dlg-shared" hidden role="dialog" aria-label="모두의 쪽지">
+      <div class="card journalcard">
+        <h2>🌊 모두의 쪽지</h2>
+        <p class="hint" id="sh-count"></p>
+        <ul class="jr-list" id="sh-list"></ul>
+        <p class="hint">별명으로 남긴 조개 쪽지예요. 이상한 글은 신고해 주세요 (여러 번 신고되면 숨겨져요)</p>
+        <div class="btns"><button type="button" id="sh-refresh">새로 불러오기</button><button type="button" id="sh-close" class="main">닫기</button></div>
+      </div>
+    </section>
     <section class="dlg" id="dlg-journal" hidden role="dialog" aria-label="남긴 글 모음">
       <div class="card journalcard">
         <h2>📒 내가 남긴 글</h2>
@@ -169,6 +180,7 @@
         </div>
         <p class="hint" id="jr-count"></p>
         <button type="button" id="jr-castle" class="jr-castle">🏰 모래성 스탬프 보기</button>
+        <button type="button" id="jr-shared" class="jr-castle" hidden>🌊 모두의 쪽지 보기</button>
         <ul class="jr-list" id="jr-list"></ul>
         <p class="hint">다른 기기로 옮기거나 따로 보관하려면 파일로 내보내 두세요</p>
         <input type="file" id="jr-file" accept=".json,application/json" hidden />

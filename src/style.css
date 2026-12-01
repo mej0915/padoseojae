@@ -160,3 +160,7 @@ button[hidden], .tip[hidden] { display: none; }
 .note-page.flip { animation: pageflip .5s ease; }
 @keyframes pageflip { 0% { transform: perspective(700px) rotateY(0); opacity: 1; } 45% { transform: perspective(700px) rotateY(-70deg); opacity: .2; } 55% { transform: perspective(700px) rotateY(70deg); opacity: .2; } 100% { transform: perspective(700px) rotateY(0); opacity: 1; } }
 .jr-list .jr-src { margin: 0; font-family: inherit; font-size: 12.5px; opacity: .75; text-align: right; }
+
+/* 🌊 모두의 쪽지 */
+.share-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; } .share-row input[type="checkbox"] { width: 18px; height: 18px; }
+.share-row #share-nick { flex: 1; min-width: 120px; font-size: 15px; padding: 6px 10px; }
