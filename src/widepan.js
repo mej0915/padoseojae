@@ -3,7 +3,16 @@
 const ASPECT = 4 / 3;
 export function createWidePan(S, canvas, { onFirstWide } = {}) {
   const R = S.renderer, PR0 = R.getPixelRatio();   // 넓게 그릴 때는 화소 밀도를 조금 낮춰 폰이 버거워하지 않게
-  let lockW = 0, lockH = 0;
+  let lockW = 0, lockH = 0, wideK = 1, adapt = 1;
+  const setPR = () => { const want = Math.max(0.5, PR0 * wideK * adapt); if (Math.abs(R.getPixelRatio() - want) > 0.01) R.setPixelRatio(want); };
+  // 폰이 뜨거워지거나 버거워서 초당 화면 수가 계속 떨어지면, 화면 밀도를 조금씩 낮춰 가볍게 한다 (다시 여유가 생기면 천천히 되돌림)
+  let slow = 0, fast = 0;
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return; const st = S.stats(), cap = st.fpsCap || 30, f = st.fps;
+    if (f && f < cap * 0.75) { fast = 0; if (++slow >= 3 && adapt > 0.55) { adapt = Math.max(0.55, adapt * 0.85); slow = 0; setPR(); dispatchEvent(new Event('resize')); } }
+    else if (f >= cap * 0.95) { slow = 0; if (++fast >= 10 && adapt < 1) { adapt = Math.min(1, adapt / 0.9); fast = 0; setPR(); dispatchEvent(new Event('resize')); } }
+    else { slow = 0; fast = 0; }
+  }, 2000);
   let active = false, pan = 0, max = 0, drag = null, vel = 0, raf = 0, told = false;
   const clamp = (v) => Math.max(-max, Math.min(max, v));
   const apply = () => { canvas.style.transform = active ? `translateX(calc(-50% + ${pan.toFixed(1)}px))` : ''; };
@@ -15,7 +24,7 @@ export function createWidePan(S, canvas, { onFirstWide } = {}) {
     const was = canvas.style.width;
     active = want; max = want ? Math.max(0, (w - vw) / 2) : 0; pan = clamp(pan);
     canvas.style.width = want ? w + 'px' : ''; apply();
-    R.setPixelRatio(want ? Math.min(PR0, 1.25) : PR0);
+    wideK = want ? Math.sqrt(vw / w) : 1; setPR();   // 넓게 그리는 만큼 화소 밀도를 낮춰, 예전 세로 화면과 같은 화소 수만 그리게
     if (canvas.style.width !== was) { dispatchEvent(new Event('resize')); if (want && !told) { told = true; onFirstWide?.(); } }
   }
   const fling = () => { vel *= 0.92; pan = clamp(pan + vel); apply(); if (Math.abs(vel) > 0.3 && Math.abs(pan) < max) raf = requestAnimationFrame(fling); };
@@ -29,5 +38,5 @@ export function createWidePan(S, canvas, { onFirstWide } = {}) {
   addEventListener('pointerup', up); addEventListener('pointercancel', up);
   addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 200));
   size();
-  return { size, get pan() { return pan; }, set pan(v) { pan = clamp(v); apply(); }, get max() { return max; }, get active() { return active; } };
+  return { get adapt() { return adapt; }, size, get pan() { return pan; }, set pan(v) { pan = clamp(v); apply(); }, get max() { return max; }, get active() { return active; } };
 }
