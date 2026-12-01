@@ -34,7 +34,7 @@ const SKY_FRAG = /* glsl */`
 uniform sampler2D tSky; uniform vec2 uRes; uniform vec4 uView; uniform float uS, uDpr, uTime; uniform vec3 uSky;
 ${COMMON}
 void main(){
-  vec2 fc = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr;
+  vec2 fc = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr + vec2(uSky.z, 0.0);
   vec2 c = uView.xy * 0.5;
   vec2 P = ((c + (fc - c) / uSky.y) - uView.zw) / uS + vec2(uSky.x, 0.0);
   P.x += (vnoise(vec3(P.y * 0.05, 3.0, 1.0)) - 0.5) * 14.0 * step(1536.0, max(P.x, 1536.0 - P.x));   // 그림 밖은 살짝 흔들어 줄무늬가 덜 보이게
@@ -64,7 +64,7 @@ void main(){
   else P = vec2(768.0 + vWP.x * 120.0, 4000.0);
   P.y = min(P.y, 4000.0);
   // 하늘(수평선 바로 아래 바다 가장자리가 반투명이라 밑색으로 필요)
-  vec2 fc = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr, c = uView.xy * 0.5;
+  vec2 fc = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr + vec2(uSky.z, 0.0), c = uView.xy * 0.5;
   vec2 Ps = ((c + (fc - c) / uSky.y) - uView.zw) / uS + vec2(uSky.x, 0.0);
   vec3 col = layer(tSky, vec2(Ps.x, min(Ps.y, 418.0)), 0.0, 420.0).rgb;
 
@@ -267,5 +267,5 @@ export function createBeach(renderer, { mapW = 1024 } = {}) {
     while (acc >= 0.1 && n < 3 * speed) { stepMap(0.1); acc -= 0.1; n++; }
     if (acc > 0.3 * speed) acc = 0;
   }
-  return { sky, ground, layout, update, stamp, readMap, ready, shared, setRef: (m) => gU.uRefVP.value.copy(m), setSky: (shiftStage, zoom) => shared.uSky.value.set(shiftStage, zoom, 0), mapSize: [mapW, mapH] };
+  return { sky, ground, layout, update, stamp, readMap, ready, shared, setRef: (m) => gU.uRefVP.value.copy(m), setSky: (shiftStage, zoom) => { shared.uSky.value.x = shiftStage; shared.uSky.value.y = zoom; }, setOffset: (px) => { shared.uSky.value.z = px; }, mapSize: [mapW, mapH] };
 }

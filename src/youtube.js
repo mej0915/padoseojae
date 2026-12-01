@@ -76,7 +76,7 @@ export function createYTMusic(fallback, box) {
     onChange(f) { listeners.add(f); }, get playing() { return (useYT() && playing) || fallback.playing; }, get title() { return useYT() && playing ? title : fallback.playing ? fallback.title : title; },
     get source() { return useYT() && !fallback.playing ? 'youtube' : 'built-in'; }, get single() { return !list && videos.length === 1; },
   };
-  /* S12: 유튜브 플레이어는 무거워서 장면이 다 뜨고 한숨 돌린 뒤(약 5초) 조용히 불러온다 */
-  setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 1)))(load, { timeout: 4000 }), 5000);
+  /* S12: 유튜브 플레이어는 무거워서 장면이 다 뜨고 한숨 돌린 뒤 조용히 불러온다 */
+  setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 1)))(load, { timeout: 4000 }), 20000);   /* 처음 몇 초는 해변이 부드럽게 뜨도록 20초 뒤로 미룸 (음악 단추를 누르면 그때 바로 불러옴) */
   return api;
 }

@@ -21,7 +21,7 @@ for (const [n, opt] of ALL.filter(([k]) => !process.argv[3] || process.argv[3].s
     const cdp = await c.newCDPSession(p);
     const swipe = async (x0, x1) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: 620 }] }); for (let i = 1; i <= 12; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 12, y: 620 }] }); await p.waitForTimeout(16); } await p.waitForTimeout(120); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
     await swipe(60, 380); await p.waitForTimeout(700);
-    info.panLeft = await p.evaluate(() => getComputedStyle(document.getElementById('c')).transform);
+    info.panLeft = await p.evaluate(() => [window.__wp.pan, window.__s5.offsetX, window.__s5.virtualSize]);
     await p.screenshot({ path: `${out}/w-${n}-1-left.jpg`, type: 'jpeg', quality: 75 });
     await swipe(380, 20); await p.waitForTimeout(200); await swipe(380, 20); await p.waitForTimeout(700);
     await p.screenshot({ path: `${out}/w-${n}-2-right.jpg`, type: 'jpeg', quality: 75 });

@@ -26,7 +26,7 @@ export function pickQuality() {
 }
 
 const FINISH_FRAG = /* glsl */`
-uniform sampler2D tScene; uniform vec2 uRes, uSun; uniform float uDpr, uPaper, uDof, uFocus, uDusk, uHor, uSkyK, uNight, uSink, uTime, uSunR; uniform vec3 uLamp0, uLamp1, uLamp2; uniform vec2 uSunD;
+uniform sampler2D tScene; uniform vec2 uRes, uSun; uniform float uDpr, uPaper, uDof, uFocus, uDusk, uHor, uSkyK, uNight, uSink, uTime, uSunR; uniform vec3 uLamp0, uLamp1, uLamp2; uniform vec2 uSunD; uniform float uOX, uMoonX;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 ${NOISE}
 void main(){
@@ -104,7 +104,7 @@ void main(){
     o.rgb *= 1.0 - uNight * 0.6 * (1.0 - keep);
     o.rgb = mix(o.rgb, o.rgb * vec3(0.82, 0.86, 1.08), uNight * (1.0 - keep) * 0.6);
     float skyN = step(uHor + 0.006, uv.y);
-    vec2 cellP = px / 22.0, cell = floor(cellP), f = fract(cellP);
+    vec2 cellP = (px + vec2(uOX, 0.0)) / 22.0, cell = floor(cellP), f = fract(cellP);
     float hs = h21(cell), on = step(0.66, h21(cell + 9.1));
     vec2 sp = vec2(h21(cell + 1.3), h21(cell + 7.7)) * 0.8 + 0.1;
     float d = length(f - sp) * 22.0, sz = 0.7 + 1.5 * h21(cell + 3.3);
@@ -112,7 +112,7 @@ void main(){
     float tw = 0.6 + 0.4 * sin(uTime * (1.2 + 2.5 * hs) + hs * 50.0);
     float star = on * appear * tw * (1.0 - smoothstep(0.0, sz, d)) * smoothstep(uHor + 0.01, uHor + 0.12, uv.y);
     o.rgb += vec3(1.0, 0.96, 0.86) * star * skyN;
-    vec2 mc = vec2(0.2, min(uHor + 0.3, 0.86)); float md = length((uv - mc) * asp);
+    vec2 mc = vec2(uMoonX, min(uHor + 0.3, 0.86)); float md = length((uv - mc) * asp);
     float moon = (1.0 - smoothstep(0.028, 0.031, md)) * smoothstep(0.02, 0.026, length((uv - mc - vec2(0.012, 0.006)) * asp));   // 초승달
     o.rgb += (vec3(1.0, 0.95, 0.8) * moon * 0.9 + vec3(0.5, 0.55, 0.8) * exp(-md * 14.0) * 0.12) * uNight * skyN;
   }
@@ -316,7 +316,7 @@ export function createScene(canvas, audio = null) {
   // ----- 마무리 패스 -----
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: halfOK ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: Q.msaa });
   if (!halfOK) rt.texture.colorSpace = THREE.SRGBColorSpace;
-  const finishU = { tScene: { value: rt.texture }, uRes: { value: new THREE.Vector2() }, uDpr: { value: 1 }, uPaper: { value: Q.finish ? 1 : 0 }, uSun: { value: new THREE.Vector2(0.7, 0.75) }, uDof: { value: 1 }, uFocus: { value: 0.35 }, uDusk: { value: 0 }, uHor: { value: 0.6 }, uSkyK: { value: 1 }, uNight: { value: 0 }, uSink: { value: 0 }, uTime: { value: 0 }, uSunR: { value: 0.04 }, uLamp0: { value: new THREE.Vector3() }, uLamp1: { value: new THREE.Vector3() }, uSunD: { value: new THREE.Vector2(0.65, 0.7) }, uLamp2: { value: new THREE.Vector3() } };
+  const finishU = { uOX: { value: 0 }, uMoonX: { value: 0.2 }, tScene: { value: rt.texture }, uRes: { value: new THREE.Vector2() }, uDpr: { value: 1 }, uPaper: { value: Q.finish ? 1 : 0 }, uSun: { value: new THREE.Vector2(0.7, 0.75) }, uDof: { value: 1 }, uFocus: { value: 0.35 }, uDusk: { value: 0 }, uHor: { value: 0.6 }, uSkyK: { value: 1 }, uNight: { value: 0 }, uSink: { value: 0 }, uTime: { value: 0 }, uSunR: { value: 0.04 }, uLamp0: { value: new THREE.Vector3() }, uLamp1: { value: new THREE.Vector3() }, uSunD: { value: new THREE.Vector2(0.65, 0.7) }, uLamp2: { value: new THREE.Vector3() } };
   const finishScene = new THREE.Scene();
   const finish = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: finishU, depthTest: false, depthWrite: false, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: FINISH_FRAG,
@@ -325,7 +325,9 @@ export function createScene(canvas, audio = null) {
   const ortho = new THREE.OrthographicCamera();
 
   // ----- 카메라: 기본 구도는 S4와 같은 풀이(수평선·의자 발밑을 그림 좌표에 맞춤). 둘러보기는 실제로 카메라를 옮긴다 -----
-  let W = 1, H = 1, L = null, simT = 0;
+  // W: 구도를 잡는 (가상) 화면 폭, Wa: 실제 캔버스 폭, OX: 가상 화면에서 실제 캔버스 왼쪽 끝의 위치(css px).
+  // 세로 휴대폰은 가상 화면을 4:3로 넓게 잡고, 보이는 부분(Wa)만 그린다 → 화질·속도는 예전 그대로, 양옆은 OX를 옮겨서 본다.
+  let W = 1, Wa = 1, H = 1, L = null, simT = 0, virtualW = 0, OX = 0;
   const base = { pos: new THREE.Vector3(), pitch: 0, fov: 40, f: 1, d: 5 };
   const look = { on: false, x: 0, y: 0, tx: 0, ty: 0, k: 0 };          // x,y: -1~1 (현재값), tx,ty: 목표, k: 둘러보기 전환 0~1
   const gPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), gRay = new THREE.Raycaster(), gNdc = new THREE.Vector2(), gHit = new THREE.Vector3(), tmp = new THREE.Vector3();
@@ -335,16 +337,16 @@ export function createScene(canvas, audio = null) {
     return gRay.ray.intersectPlane(gPlane, gHit) ? gHit.clone() : new THREE.Vector3();
   }
   /** 월드 점 → 현재 카메라 화면(css px) */
-  function screenOf(v) { tmp.copy(v).project(camera); return [(tmp.x + 1) / 2 * W, (1 - tmp.y) / 2 * H]; }
+  function screenOf(v) { tmp.copy(v).project(camera); return [(tmp.x + 1) / 2 * Wa, (1 - tmp.y) / 2 * H]; }
   /** 월드 점 → 기준 구도에서의 무대 좌표 */
   function stageOf(v) { tmp.copy(v).project(refCam); return [(((tmp.x + 1) / 2) * W - L.tx) / L.scale, (((1 - tmp.y) / 2) * H - L.ty) / L.scale]; }
 
   function layout() {
-    W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight;
-    renderer.setSize(W, H, false);
+    Wa = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; W = Math.max(Wa, virtualW || 0); OX = Math.max(0, Math.min(W - Wa, OX));
+    renderer.setSize(Wa, H, false);
     const dpr = renderer.getPixelRatio();
-    rt.setSize(Math.round(W * dpr), Math.round(H * dpr));
-    finishU.uRes.value.set(Math.round(W * dpr), Math.round(H * dpr)); finishU.uDpr.value = dpr;
+    rt.setSize(Math.round(Wa * dpr), Math.round(H * dpr));
+    finishU.uRes.value.set(Math.round(Wa * dpr), Math.round(H * dpr)); finishU.uDpr.value = dpr;
     L = beach.layout(W, H, dpr);
     const s = L.scale, cy = H / 2, SCALE_C = L.portrait ? 178 : 205, TA = 0.3;     // S7: 290 → 205/178, 한 걸음 물러난 시점
     const yH = L.horizonFrac * H; finishU.uHor.value = 1 - L.horizonFrac;
@@ -366,11 +368,16 @@ export function createScene(canvas, audio = null) {
       it.o.position.set(g.x, it.y0, g.z); it.o.scale.setScalar(it.s0 * mix(it.sP, 1, k)); it.o.userData.s0 = it.o.scale.x;
     }
     parasol.position.set(mix(-0.5, -0.92, k), 0, CHAIR_POS.z - 0.42);
-    const sunP = [L.tx + 1000 * s, L.ty + 232 * s]; finishU.uSun.value.set(sunP[0] / W, 1 - sunP[1] / H); finishU.uSunR.value = 30 * s / H; finishU.uSunD.value.set((L.tx + 1000 * s) / W, 1 - (L.ty + 338 * s) / H);   // 그림 속 해 원반 위치
+    applyOffset();
     applyCamera(true);
     placeShore?.();
   }
 
+  /** 가상 화면에서 보이는 부분이 바뀔 때: 바탕 그림 셰이더와 해 위치를 실제 캔버스 기준으로 */
+  function applyOffset() {
+    if (!L) return; const s = L.scale; beach.setOffset(OX); finishU.uOX.value = OX; finishU.uMoonX.value = ((W - Wa) / 2 + 0.2 * Wa - OX) / Wa;   // 별과 달도 가상 화면에 붙어 함께 옮겨 감
+    finishU.uSun.value.set((L.tx + 1000 * s - OX) / Wa, 1 - (L.ty + 232 * s) / H); finishU.uSunR.value = 30 * s / H; finishU.uSunD.value.set((L.tx + 1000 * s - OX) / Wa, 1 - (L.ty + 338 * s) / H);   // 그림 속 해 원반 위치
+  }
   let camDt = 0;
   function applyCamera(snap) {
     const k = look.k, x = look.x * k, y = look.y * k;
@@ -386,6 +393,7 @@ export function createScene(canvas, audio = null) {
     camera.fov = cam.fov; camera.aspect = W / H; camera.position.copy(cam.pos);
     const away = THREE.MathUtils.clamp((-cam.pitch - base.pitch) / 0.5, 0, 1);
     camera.rotation.set(cam.pitch, yaw * (1 - away), 0);
+    if (W > Wa + 0.5) camera.setViewOffset(W, H, OX, 0, Wa, H); else if (camera.view?.enabled) camera.clearViewOffset();
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     bird.k = away; bird.b = THREE.MathUtils.clamp((-cam.pitch - 1.0) / 0.3, 0, 1);
     beach.setSky(-(base.f * Math.tan(yaw)) / L.scale, zoom);                      // 하늘은 무한히 멀리: 회전만큼만 옆으로
@@ -406,7 +414,7 @@ export function createScene(canvas, audio = null) {
       if (best) setView('focus', best); return;
     }
     if (view === 'seat') {      // 내 자리: 누른 곳에서 가장 가까운 물건 하나만 (반경 안에서, 반경 대비 거리가 가장 짧은 것)
-      const t = seatTargetAt(mx, my); if (t) t.fire(); return;
+      const t = seatTargetAt(mx, my); pick.onTap?.(mx, my, !!t); if (t) t.fire(); return;
     }
     if (view === 'focus') {     // 조개 누르기 (작은 화면에서도 누르기 쉽게 넉넉히)
       let best = null, bd = 56;
@@ -415,17 +423,41 @@ export function createScene(canvas, audio = null) {
       best?.();
     }
   });
-  // 내 자리 화면에서 누를 수 있는 물건들: 화면 위 중심점과 누름 반경(css px). 손가락으로도 누르기 쉽게 최소 44px
+  // 내 자리 화면에서 누를 수 있는 물건들: 보이는 부분의 화면 위 네모(css px)로 판정한다.
+  //  - 손가락 크기만큼(최소 46px) 넉넉히 넓히되, 물건 자체 위를 누른 경우가 넓힌 테두리만 걸친 경우보다 항상 먼저
+  //  - 둘 다 물건 위라면 화면에서 더 작은 물건(앞에 놓인 작은 꽃게, 조개 등)이 먼저
+  const hitBox = new THREE.Box3(), hitTmp = new THREE.Box3(), hitV = new THREE.Vector3();
+  function screenBox(obj, minPx = 46) {
+    hitBox.makeEmpty(); obj.updateWorldMatrix(true, true);
+    const walk = (o) => { if (!o.visible || o.userData.noHit) return;
+      if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); hitTmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); hitBox.union(hitTmp); }
+      for (const c of o.children) walk(c); };
+    walk(obj);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    if (hitBox.isEmpty()) { const [x, y] = screenOf(hitV.setFromMatrixPosition(obj.matrixWorld)); x0 = x1 = x; y0 = y1 = y; }
+    else for (let i = 0; i < 8; i++) { hitV.set(i & 1 ? hitBox.max.x : hitBox.min.x, i & 2 ? hitBox.max.y : hitBox.min.y, i & 4 ? hitBox.max.z : hitBox.min.z); const [x, y] = screenOf(hitV); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const px = Math.max(6, (minPx - (x1 - x0)) / 2), py = Math.max(6, (minPx - (y1 - y0)) / 2);
+    return { x0, y0, x1, y1, px, py, area: Math.max(1, (x1 - x0) * (y1 - y0)), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  }
   function seatTargets() {
-    const R = (k, min) => Math.max(min, Math.min(innerWidth, innerHeight) * k), list = [];
-    shells.forEach((sh, i) => { tmp2.copy(sh.position).setY(0.04); const [x, y] = screenOf(tmp2); list.push({ x, y, r: R(0.085, 44), shell: i, fire: () => { shellHop[i] = 1; pick.onShell?.(i); } }); });
-    for (const cr of [crab, crab2]) { if (!cr.visible) continue; const [x, y] = screenOf(cr.userData.worldPos(tmp2)); list.push({ x, y, r: R(0.08, 44), fire: () => { cr.userData.poke(); pick.onCrab?.(x, y, cr === crab2); } }); }
-    if (notebook.visible) { tmp2.copy(notebook.position).setY(0.03); const [x, y] = screenOf(tmp2); list.push({ x, y, r: R(0.09, 48), fire: () => pick.onNotebook?.() }); }
-    if (bottle.visible) { tmp2.copy(bottle.position).setY(0.06); const [x, y] = screenOf(tmp2); list.push({ x, y, r: R(0.09, 48), fire: () => pick.onBottle?.() }); }
-    if (pick.onCastle) { tmp2.copy(castle.position).setY(0.15); const [x, y] = screenOf(tmp2); list.push({ x, y, r: R(0.1, 52), fire: () => pick.onCastle?.() }); }
+    const list = [], add = (obj, fire, extra = {}) => list.push({ ...screenBox(obj), fire, ...extra });
+    shells.forEach((sh, i) => add(sh, () => { shellHop[i] = 1; pick.onShell?.(i); }, { shell: i }));
+    for (const cr of [crab, crab2]) if (cr.visible) add(cr, () => { const [x, y] = screenOf(cr.userData.worldPos(tmp2)); cr.userData.poke(); pick.onCrab?.(x, y, cr === crab2); });
+    if (notebook.visible) add(notebook, () => pick.onNotebook?.());
+    if (bottle.visible) add(bottle, () => pick.onBottle?.());
+    if (pick.onCastle) add(castle, () => pick.onCastle?.());
     return list;
   }
-  function seatTargetAt(mx, my) { let best = null, bs = 1; for (const t of seatTargets()) { const sc = Math.hypot(t.x - mx, t.y - my) / t.r; if (sc < bs) { bs = sc; best = t; } } return best; }
+  function seatTargetAt(mx, my) {
+    let best = null, bk = Infinity;
+    for (const t of seatTargets()) {
+      const inside = mx >= t.x0 && mx <= t.x1 && my >= t.y0 && my <= t.y1, near = mx >= t.x0 - t.px && mx <= t.x1 + t.px && my >= t.y0 - t.py && my <= t.y1 + t.py;
+      if (!near) continue;
+      const k = (inside ? 0 : 1e9) + (inside ? t.area : Math.hypot(mx - t.cx, my - t.cy));
+      if (k < bk) { bk = k; best = t; }
+    }
+    return best;
+  }
   function shellAt(mx, my) { let best = -1, bd = Math.max(40, Math.min(W, H) * 0.075); shells.forEach((sh, i) => { const [sx, sy] = screenOf(sh.position); const d = Math.hypot(sx - mx, sy - (my + 6)); if (d < bd) { bd = d; best = i; } }); return best; }
   canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || view !== 'seat') { pick.hover = -1; return; } const r = canvas.getBoundingClientRect(); const t = seatTargetAt(e.clientX - r.left, e.clientY - r.top); pick.hover = t && t.shell != null ? t.shell : -1; canvas.style.cursor = t ? 'pointer' : ''; });
   canvas.addEventListener('pointerdown', (e) => { tap = { x: e.clientX, y: e.clientY }; if (view !== 'bird') return; drag = { x: e.clientX, y: e.clientY, tx: look.tx, ty: look.ty }; canvas.setPointerCapture?.(e.pointerId); });
@@ -532,13 +564,13 @@ export function createScene(canvas, audio = null) {
     const nk = night;
     for (let i = 0; i < tips.length; i++) { tips[i].material.emissive.copy(warmEm).multiplyScalar(nk * 0.9); tips[i].getWorldPosition(tmp2); tipGlows[i].position.copy(tmp2); tipGlows[i].material.opacity = nk * (0.75 + 0.25 * Math.sin(simT * 2.3 + i)); }
     lantern.userData.setOn(ss((night - 0.15) / 0.3)); lantern.userData.glowAt.getWorldPosition(tmp2); lanternGlow.position.copy(tmp2); lanternGlow.material.opacity = ss((night - 0.15) / 0.3) * (0.85 + 0.15 * Math.sin(simT * 7.3));
-    { const [lx, ly] = screenOf(tmp2); finishU.uLamp0.value.set(lx / W, 1 - ly / H, 0.32 * Math.min(1, H / W * 1.6, W / H * 1.15)); }
-    { tmp2.set(parasol.position.x, 1.3, parasol.position.z); const [px2, py2] = screenOf(tmp2); finishU.uLamp1.value.set(px2 / W, 1 - py2 / H, 0.42 * Math.min(1, H / W * 1.6, W / H * 1.15)); }
+    { const [lx, ly] = screenOf(tmp2); finishU.uLamp0.value.set(lx / Wa, 1 - ly / H, 0.32 * Math.min(1, H / W * 1.6, W / H * 1.15)); }
+    { tmp2.set(parasol.position.x, 1.3, parasol.position.z); const [px2, py2] = screenOf(tmp2); finishU.uLamp1.value.set(px2 / Wa, 1 - py2 / H, 0.42 * Math.min(1, H / W * 1.6, W / H * 1.15)); }
     // S11 모닥불·반딧불·물가 빛
     fire.visible = night > 0.25; if (night < 0.25) fireWant = 0;
     fireK += (fireWant - fireK) * Math.min(1, camDt * 1.5); fire.userData.setOn(fireK);
     fire.userData.glowAt.getWorldPosition(tmp2); fireGlow.position.copy(tmp2); fireGlow.material.opacity = fireK * (0.55 + 0.15 * Math.sin(simT * 9.1) * Math.sin(simT * 3.7));
-    { const [fx, fy] = screenOf(tmp2); finishU.uLamp2.value.set(fx / W, 1 - fy / H, 0.5 * Math.min(1, H / W * 1.6, W / H * 1.15) * fireK); }
+    { const [fx, fy] = screenOf(tmp2); finishU.uLamp2.value.set(fx / Wa, 1 - fy / H, 0.5 * Math.min(1, H / W * 1.6, W / H * 1.15) * fireK); }
     { const fp = flyPts.geometry.attributes.position.array, fa = flyPts.geometry.attributes.aA.array, kF = ss((night - 0.5) / 0.4); flies.forEach((u, i) => { fp[i * 3] = u.x + Math.sin(simT * u.sp + u.ph) * 0.5; fp[i * 3 + 1] = u.y + Math.sin(simT * u.sp * 1.7 + u.ph * 2) * 0.2; fp[i * 3 + 2] = u.z + Math.cos(simT * u.sp * 0.8 + u.ph) * 0.4; fa[i] = kF * Math.max(0, Math.sin(simT * 1.3 + u.ph * 3)) ** 2; });
       const sp = shorePts.geometry.attributes.position.array, sa = shorePts.geometry.attributes.aA.array, kS = ss((night - 0.4) / 0.4) * (0.25 + 0.75 * (wave.wash || 0)); shore.forEach((u, i) => { sp[i * 3] = u.base.x; sp[i * 3 + 1] = u.base.y; sp[i * 3 + 2] = u.base.z; sa[i] = kS * (0.5 + 0.5 * Math.sin(simT * 3 + u.ph)); });
       for (const d of [flyPts, shorePts]) { d.geometry.attributes.position.needsUpdate = true; d.geometry.attributes.aA.needsUpdate = true; d.material.uniforms.uH.value = renderer.domElement.height * 0.5; } }
@@ -623,6 +655,10 @@ export function createScene(canvas, audio = null) {
   requestAnimationFrame(frame);
 
   return {
+    /** 세로 휴대폰 넓은 구도: 가상 화면 폭(0이면 끔)과 보이는 부분의 위치(css px) */
+    setVirtual(vw) { if (Math.round(vw) !== Math.round(virtualW)) { virtualW = vw; OX = (Math.max(Wa, vw) - Wa) / 2; layout(); } },
+    setOffsetX(x) { OX = Math.max(0, Math.min(W - Wa, x)); applyOffset(); },
+    get offsetX() { return OX; }, get virtualSize() { return [W, Wa, H]; },
     setView, get view() { return view; }, set onView(f) { onView = f; }, pick, writeSand, renderMirror, toggleItem, worn, act, motion, ctl, set onCue(f) { onCue = f; }, get sandWriting() { return sandW; }, setDusk, get dusk() { return dusk.v; }, setNight, get night() { return dusk.night; }, set onNight(f) { onNight = f; }, set onNightLevel(f) { onNightLevel = f; }, setKind: (k) => seal.setKind(k), get kind() { return seal.kind; }, objects2: { lantern, tips, fire, bottle, castle, crab2 },
     setNightTarget: (v) => { dusk.to = v; if (dusk.nightForced === null) dusk.nightForced = dusk.night; if (v === 0) dusk.forced = 0; },
     setFire: (on) => { fireWant = on && dusk.night > 0.25 ? 1 : 0; return fireWant === 1; }, get fireOn() { return fireWant === 1; },

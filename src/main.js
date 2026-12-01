@@ -277,6 +277,8 @@ $('shell-ok').addEventListener('click', () => {
   if (!title && !text) return tip('책 제목이나 남길 말을 적어 주세요');
   const prev = notes[shellId], ref = prev?.ref || prev?.at || Date.now(); notes[shellId] = { title, text, at: Date.now(), ref }; saveNotes(); journal.putShell(shellId, { ref, title, text }); sfx.shellClose(); $('dlg-shell').hidden = true; tip('조개 속에 쪽지를 넣었어요. 반짝이는 조개를 누르면 다시 읽을 수 있어요'); share.saved({ title, text });
 });
+// 누른 자리에 작은 물결: 눌렸는지 바로 알 수 있게 (물건이 눌리면 조금 더 또렷하게)
+S.pick.onTap = (x, y, hit) => { const r = $('c').getBoundingClientRect(), d = document.createElement('div'); d.className = 'tap-ring' + (hit ? ' hit' : ''); d.style.left = (x + r.left) + 'px'; d.style.top = (y + r.top) + 'px'; $('app').appendChild(d); setTimeout(() => d.remove(), 700); };
 // 🌊 모두의 쪽지 (Supabase 설정이 있을 때만)
 var share = createShare({ S, tip, sfx });
 
