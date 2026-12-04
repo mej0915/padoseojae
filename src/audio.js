@@ -30,15 +30,22 @@ export function createAudio(base = './audio/') {
   let gullTimer = 0, lastStepIdx = -1;
 
   const decode = (buf) => new Promise((res, rej) => { const p = ctx.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });   // 옛 사파리 대응
+  /* 파일 바이트는 소리를 켜기 전에 미리 받아 둔다(누르는 순간 기다리지 않게). 풀기(decode)는 AudioContext가 있어야 해서 켤 때 한다 */
+  const urlOf = (name) => (base === './audio/' ? asset('audio/' + name) : base + name);
+  const order = (f) => { const alt = f.replace(/\.ogg$/, '.m4a'); return OGG_OK ? [f, alt] : [alt, f]; };   // 옛 아이폰 사파리는 ogg를 못 풀어서 m4a를 먼저
+  const bytes = {};
+  const fetchBytes = (k) => (bytes[k] ||= bytesOf(urlOf(order(FILES[k])[0])).catch(() => null));
+  function prefetch() { for (const k of Object.keys(FILES)) fetchBytes(k); }
+  const onLoaded = [];
   async function loadAll() {
     if (loading) return loading;
-    loading = Promise.all(Object.entries(FILES).map(async ([k, f]) => {
+    loading = Promise.all(Object.keys(FILES).map(async (k) => {
+      const [, second] = order(FILES[k]);
       try {
-        const urlOf = (name) => (base === './audio/' ? asset('audio/' + name) : base + name);
-        const alt = f.replace(/\.ogg$/, '.m4a');
-        const [first, second] = OGG_OK ? [f, alt] : [alt, f];      // 옛 아이폰 사파리는 ogg를 못 풀어서 m4a를 먼저
-        try { buffers[k] = await decode(await bytesOf(urlOf(first))); } catch { buffers[k] = await decode(await bytesOf(urlOf(second))); }
-      } catch (e) { buffers[k] = null; console.warn('[audio] 불러오기 실패', f, e); }
+        const b = await fetchBytes(k);
+        try { if (!b) throw 0; buffers[k] = await decode(b.slice(0)); } catch { buffers[k] = await decode(await bytesOf(urlOf(second))); }
+      } catch (e) { buffers[k] = null; console.warn('[audio] 불러오기 실패', FILES[k], e); }
+      onLoaded.forEach((f) => f(k));
     }));
     return loading;
   }
@@ -96,19 +103,28 @@ export function createAudio(base = './audio/') {
         g.bg.connect(g.master); g.sfx.connect(g.master);
         applyVolumes();
       }
-      if (ctx.state !== 'running') await ctx.resume();
-      await loadAll();
+      /* 아이폰: 무음 스위치가 켜져 있어도 소리가 나게 (iOS 16.4+) */
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* 없으면 그냥 */ }
+      /* resume이 끝나지 않는 기기가 있어 1.5초 넘게 기다리지 않음 (그 사이에도 파일은 계속 받음) */
+      if (ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
       if (!started) {
         started = true;
-        g.near = loop('waveNear', { gain: 0.9, pan: -0.15 });
-        g.far = loop('waveFar', { gain: 0.5, pan: 0.2, offset: 7 });
-        g.wind = loop('windBirds', { gain: 0.45 });
+        /* 파일이 하나 풀릴 때마다 바로 틀기: 모두 받을 때까지 기다리지 않음 */
+        const startLoop = (k) => {
+          if (k === 'waveNear' && !g.near) g.near = loop('waveNear', { gain: 0.9, pan: -0.15 });
+          if (k === 'waveFar' && !g.far) g.far = loop('waveFar', { gain: 0.5, pan: 0.2, offset: 7 });
+          if (k === 'windBirds' && !g.wind) g.wind = loop('windBirds', { gain: 0.45 });
+        };
+        onLoaded.push(startLoop);
+        Object.keys(buffers).forEach((k) => buffers[k] && startLoop(k));
         scheduleGull();
       }
-      return true;
+      loadAll();
+      return ctx.state === 'running';
     },
+    prefetch,
     /** 파도 박자(0~1)에 맞춰 가까운 파도 소리가 밀려올 때 커지고 빠질 때 작아짐 */
-    setWash(w) { if (g.near && ctx) { g.near.gain.setTargetAtTime(0.55 + 0.4 * w, ctx.currentTime, 0.3); g.far.gain.setTargetAtTime(0.5 - 0.12 * w, ctx.currentTime, 0.3); } },
+    setWash(w) { if (g.near && ctx) { g.near.gain.setTargetAtTime(0.55 + 0.4 * w, ctx.currentTime, 0.3); g.far?.gain.setTargetAtTime(0.5 - 0.12 * w, ctx.currentTime, 0.3); } },
     /** 한 걸음: 4개 중 직전과 다른 것을 골라 속도·세기를 조금씩 바꿈. near(0~1): 카메라에 가까울수록 크고 또렷, 멀수록 작고 먹먹(거리감) */
     step(near = 1) {
       if (tooSoon('step')) return;

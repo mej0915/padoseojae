@@ -24,12 +24,19 @@ const journal = createJournal({ onFull: () => setTimeout(() => tip('저장 공�
 
 // ----- 소리: 처음 누를 때 켠다 (브라우저 규칙상 누르기 전에는 소리를 낼 수 없음) -----
 let soundOn = false;
+/* 누르는 즉시 글자를 바꾼다. 예전에는 소리 파일을 다 받고 나서야 바뀌어서, 몇 번을 눌러도 반응이 없는 것처럼 보였음 */
 async function sound(on) {
-  soundOn = on; if (on) await audio.unlock(); audio.setMuted(!on);
-  $('btn-sound').setAttribute('aria-pressed', String(on)); $('btn-sound').textContent = on ? '소리 끄기' : '소리 켜기';
+  soundOn = on; audio.setMuted(!on);
+  const b = $('btn-sound'); b.setAttribute('aria-pressed', String(on));
+  b.textContent = on ? (audio.ready ? '소리 끄기' : '소리 켜는 중…') : '소리 켜기';
+  if (!on) return;
+  const ok = await audio.unlock();
+  if (soundOn) b.textContent = '소리 끄기';
+  if (!ok && soundOn) tip('소리가 안 들리면 폰 옆의 무음 스위치와 볼륨을 확인해 주세요', 5000);
 }
 $('btn-sound').addEventListener('click', () => sound(!soundOn));
 addEventListener('pointerdown', (e) => { if (!soundOn && !e.target.closest('#btn-sound')) sound(true); }, { once: true });
+setTimeout(() => audio.prefetch(), 3000);   // 소리 파일은 미리 받아 두기(첫 화면이 다 그려진 뒤)
 
 // ----- 시점: 내 자리 ↔ 하늘에서 둘러보기 -----
 S.onView = (v, f) => {
