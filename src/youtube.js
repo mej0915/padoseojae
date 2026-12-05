@@ -83,7 +83,14 @@ export function createYTMusic(fallback, box) {
       const id = kind === 'xmas' ? (q.get('ytxmas') || YT_XMAS.list) : (q.get('ytlist') || YT_DEFAULT.list);
       if (kind === 'xmas' && !id) return false;
       api.listKind = kind; list = id; errs = 0;
-      if (useYT() && list) { try { const o = { list, listType: 'playlist' }; if (wantPlay) player.loadPlaylist(o); else player.cuePlaylist(o); player.setLoop(true); } catch { /* */ } }
+      if (useYT() && list) {
+        /* 유튜브 플레이어가 첫 번째 목록 바꾸기 요청을 가끔 무시해서 두 번 눌러야 바뀌던 문제: 바뀌었는지 확인하고 안 바뀌었으면 한 번 더 요청 */
+        const before = (() => { try { return (player.getPlaylist() || []).join(','); } catch { return ''; } })();
+        const go = () => { try { const o = { list, listType: 'playlist', index: 0 }; if (wantPlay) player.loadPlaylist(o); else player.cuePlaylist(o); player.setLoop(true); } catch { /* */ } };
+        go(); const want = list; clearTimeout(api._sw);
+        const check = (n) => { api._sw = setTimeout(() => { if (list !== want) return; let now = ''; try { now = (player.getPlaylist() || []).join(','); } catch { /* */ } if (!now || now === before) { go(); if (n < 3) check(n + 1); } }, 900); };
+        check(0);
+      }
       return true;
     },
     listKind: 'book',
