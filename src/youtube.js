@@ -15,7 +15,7 @@ export const YT_DEFAULT = { videos: [
 ], list: 'PLX1dUi8qyxTg' };   // S13: 은정님 플레이리스트 "책 bgm" (공개, 13곡). 목록이 있으면 위 영상 목록 대신 이 목록을 재생
 
 /* 크리스마스 탭: 은정님 크리스마스 플레이리스트 ID를 여기에 (비어 있으면 탭을 눌러도 '준비 중' 안내). 주소 뒤 ?ytxmas=ID 로 미리 들어 볼 수 있음 */
-export const YT_XMAS = { list: '' };
+export const YT_XMAS = { list: 'PLY6a13clJ44o' };   // 은정님 플레이리스트 "크리스마스 bgm"
 
 export function createYTMusic(fallback, box) {
   const q = new URLSearchParams(location.search);
