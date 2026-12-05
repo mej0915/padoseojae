@@ -27,7 +27,7 @@ export function pickQuality() {
 }
 
 const FINISH_FRAG = /* glsl */`
-uniform sampler2D tScene; uniform vec2 uRes, uSun; uniform float uDpr, uPaper, uDof, uFocus, uDusk, uHor, uSkyK, uNight, uSink, uTime, uSunR; uniform vec3 uLamp0, uLamp1, uLamp2, uLamp3; uniform vec2 uSunD; uniform float uOX, uMoonX, uXDark;
+uniform sampler2D tScene; uniform vec2 uRes, uSun; uniform float uDpr, uPaper, uDof, uFocus, uDusk, uHor, uSkyK, uNight, uSink, uTime, uSunR; uniform vec3 uLamp0, uLamp1, uLamp2, uLamp3; uniform vec2 uSunD; uniform float uOX, uMoonX, uXDark, uBird;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 ${NOISE}
 void main(){
@@ -105,13 +105,13 @@ void main(){
     /* 밝은 둘레는 좁게, 어둠은 바깥에서 안쪽으로 부드럽게 (가우스 대신 완만한 꼬리로 그라데이션) */
     float halo = 1.0 / (1.0 + pow(length((uv - uLamp0.xy) * asp) / max(uLamp0.z * 1.0, 1e-3), 2.6));
     float keep = clamp(p0 * 1.0 + p1 * 0.35 + p2 * 1.0 + p3 * 1.0 + halo * 0.7, 0.0, 1.0);
-    o.rgb *= 1.0 - uNight * 0.8 * (1.0 - keep);
+    o.rgb *= 1.0 - uNight * 0.8 * (1.0 - keep) * (1.0 - 0.5 * uBird);   /* 둘러보기(위에서 보기)에서는 다른 자리도 보이게 덜 어둡게 */
     o.rgb = mix(o.rgb, o.rgb * vec3(0.82, 0.86, 1.08), uNight * (1.0 - keep) * 0.6);
-    o.rgb *= 1.0 - uXDark * uNight * (1.0 - keep * 0.7);   /* 크리스마스: 밤을 더 어둡게 (눈이 잘 보이게) */
+    o.rgb *= 1.0 - uXDark * uNight * (1.0 - keep * 0.7) * (1.0 - 0.6 * uBird);   /* 크리스마스: 밤을 더 어둡게 (눈이 잘 보이게) */
     /* 밤하늘은 깜깜하게: 하늘은 불빛과 상관없이 많이 어둡게, 먼 바다도 한 번 더 (별·달은 이 뒤에 더해져서 그대로 밝음) */
     { float skyM = smoothstep(uHor - 0.02, uHor + 0.05, uv.y) * uSkyK;
       o.rgb *= 1.0 - uNight * skyM * 0.75;
-      o.rgb *= 1.0 - uNight * (1.0 - skyM) * 0.3 * (1.0 - keep); }
+      o.rgb *= 1.0 - uNight * (1.0 - skyM) * 0.3 * (1.0 - keep) * (1.0 - uBird); }
     float skyN = step(uHor + 0.006, uv.y);
     vec2 cellP = (px + vec2(uOX, 0.0)) / 22.0, cell = floor(cellP), f = fract(cellP);
     float hs = h21(cell), on = step(0.66, h21(cell + 9.1));
@@ -329,7 +329,8 @@ export function createScene(canvas, audio = null) {
     spots.push({ x: x + 0.3, z: z + 0.4, mine: false, seat: i });
     if (i % 3 === 0) addOther(PR.createBall(), x + 1.7, z - 0.3, 0, 0.9);
     const label = addLabel(name || '', x, z - 1.5, 0.6); label.visible = !!name;
-    seats.push({ x, z, ry, name, entry, label, sample: { ...entry }, sand: null, at: SAND_AT[i] });
+    const pMats = []; p.userData.top.traverse((o) => { if (o.isMesh && o.material?.emissive && !o.userData.isOutline) pMats.push(o.material); });
+    seats.push({ pMats, x, z, ry, name, entry, label, sample: { ...entry }, sand: null, at: SAND_AT[i] });
   });
   // 밤: 다른 사람 자리마다 꺼져 가는 모닥불 잔불(은은한 빛). 그 자리를 가까이 보면 랜턴 하나가 켜져 조개와 모래글씨를 비춘다
   const emberTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,170,90,1)'); g.addColorStop(0.25, 'rgba(240,90,40,.6)'); g.addColorStop(1, 'rgba(200,60,30,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
@@ -343,7 +344,7 @@ export function createScene(canvas, audio = null) {
   // 비어 있는 자리: 돗자리와 조개만 남고, 발자국이 멀어진다
   addOther(PR.createMat(), 5.6, -0.4 + 2.6, -0.3, 0.9); addOther(PR.createShell('#f7c9b6'), 6.5, 2.9, 1, 0.9); addOther(PR.createConch(), 5.0, 3.0, 2, 0.8);
   spots.push({ x: 5.7, z: 2.6, mine: false, seat: -1 });
-  addLabel('10분 전에 집에 갔어요', 5.8, 1.35, 0.6, 'rgba(255,236,214,0.94)'); addSteps(6.2, 2.9, 10.5, 5.6);
+  addSteps(6.2, 2.9, 10.5, 5.6);
   addSteps(-5.0, 1.9, -3.4, -0.9); addSteps(3.0, 3.2, 1.6, 5.8); addSteps(-8.0, 4.0, -10.5, 2.0);
   addSandText('오늘도 수고했어', -3.3, 1.9, 0.12); addSandText('소미 다녀감', 2.6, 1.5, -0.1, 2.0); addSandText('또 올게 바다야', -6.6, 2.5, 0.2, 2.4); addSandText('한 장만 더', 7.2, 1.0, -0.15, 2.0);
   // 실제 사람들: [{ nick, shell: {id,title,text}|null, sand: spec|null }] 를 앞자리부터 채운다. 빈 자리는 예시 그대로(이름표 없이)
@@ -383,7 +384,7 @@ export function createScene(canvas, audio = null) {
   // ----- 마무리 패스 -----
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: halfOK ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: Q.msaa });
   if (!halfOK) rt.texture.colorSpace = THREE.SRGBColorSpace;
-  const finishU = { uOX: { value: 0 }, uMoonX: { value: 0.2 }, tScene: { value: rt.texture }, uRes: { value: new THREE.Vector2() }, uDpr: { value: 1 }, uPaper: { value: Q.finish ? 1 : 0 }, uSun: { value: new THREE.Vector2(0.7, 0.75) }, uDof: { value: 1 }, uFocus: { value: 0.35 }, uDusk: { value: 0 }, uHor: { value: 0.6 }, uSkyK: { value: 1 }, uNight: { value: 0 }, uSink: { value: 0 }, uTime: { value: 0 }, uSunR: { value: 0.04 }, uLamp0: { value: new THREE.Vector3() }, uLamp1: { value: new THREE.Vector3() }, uSunD: { value: new THREE.Vector2(0.65, 0.7) }, uLamp2: { value: new THREE.Vector3() }, uLamp3: { value: new THREE.Vector3() }, uXDark: { value: XON ? 0.5 : 0 } };
+  const finishU = { uOX: { value: 0 }, uMoonX: { value: 0.2 }, tScene: { value: rt.texture }, uRes: { value: new THREE.Vector2() }, uDpr: { value: 1 }, uPaper: { value: Q.finish ? 1 : 0 }, uSun: { value: new THREE.Vector2(0.7, 0.75) }, uDof: { value: 1 }, uFocus: { value: 0.35 }, uDusk: { value: 0 }, uHor: { value: 0.6 }, uSkyK: { value: 1 }, uNight: { value: 0 }, uSink: { value: 0 }, uTime: { value: 0 }, uSunR: { value: 0.04 }, uLamp0: { value: new THREE.Vector3() }, uLamp1: { value: new THREE.Vector3() }, uSunD: { value: new THREE.Vector2(0.65, 0.7) }, uLamp2: { value: new THREE.Vector3() }, uLamp3: { value: new THREE.Vector3() }, uXDark: { value: XON ? 0.5 : 0 }, uBird: { value: 0 } };
   const finishScene = new THREE.Scene();
   const finish = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: finishU, depthTest: false, depthWrite: false, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: FINISH_FRAG,
@@ -466,7 +467,7 @@ export function createScene(canvas, audio = null) {
     camera.rotation.set(cam.pitch, yaw * (1 - away), 0);
     if (W > Wa + 0.5) camera.setViewOffset(W, H, OX, 0, Wa, H); else if (camera.view?.enabled) camera.clearViewOffset();
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-    bird.k = away; bird.b = THREE.MathUtils.clamp((-cam.pitch - 1.0) / 0.3, 0, 1);
+    bird.k = away; finishU.uBird.value = away; bird.b = THREE.MathUtils.clamp((-cam.pitch - 1.0) / 0.3, 0, 1);
     beach.setSky(-(base.f * Math.tan(yaw)) / L.scale, zoom);                      // 하늘은 무한히 멀리: 회전만큼만 옆으로
   }
   addEventListener('resize', layout);
@@ -641,6 +642,7 @@ export function createScene(canvas, audio = null) {
     if (night < 0.25) fireWant = 0;   // 낮에도 불 꺼진 모닥불 자리(돌·장작)는 남겨 둠
     fireK += (fireWant - fireK) * Math.min(1, camDt * 1.5); fire.userData.setOn(fireK);
     { const nOn = ss((night - 0.3) / 0.4) * (others.visible ? 1 : 0);   // 다른 사람 자리의 잔불과 찾아간 자리의 랜턴
+      if (Math.abs(nOn - (seats.lit ?? -1)) > 0.01) { seats.lit = nOn; for (const st of seats) for (const m of st.pMats) m.emissive.copy(m.color).multiplyScalar(0.55 * nOn); }   // 밤: 다른 사람 파라솔이 어둠에 묻히지 않게 은은하게
       seats.forEach((st, i) => { st.emberGlow.visible = nOn > 0.01; st.emberGlow.material.opacity = nOn * (0.42 + 0.14 * Math.sin(simT * 2.1 + i * 1.7) * Math.sin(simT * 0.9 + i)); });
       const want = view === 'focus' && focus.seat >= 0 ? 1 : 0;
       if (want && focus.seat !== visitSeat) { visitSeat = focus.seat; visitK = 0; const st = seats[visitSeat]; visitLamp.position.set(st.x - 0.05, 0.03, st.z + 1.2); }
