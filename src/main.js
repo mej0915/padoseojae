@@ -45,7 +45,7 @@ S.onView = (v, f) => {
   document.body.classList.toggle('bird', v === 'bird'); document.body.classList.toggle('focus', v === 'focus');
   $('btn-home').hidden = v === 'seat'; $('btn-view').hidden = v === 'bird'; sfx.whoosh();
   if (v === 'bird') tip('끌어서 해변을 둘러보세요. 자리를 누르면 가까이 볼 수 있어요', 4500);
-  if (v === 'focus') tip(f.mine ? '통통 뛰는 조개를 누르면 쪽지를 남기거나 읽을 수 있어요' : '이 자리의 조개를 누르면 쪽지를 읽을 수 있어요', 4500);
+  if (v === 'focus') { const pp = f.mine ? null : S.seatPerson?.(f.seat); tip(f.mine ? '통통 뛰는 조개를 누르면 쪽지를 남기거나 읽을 수 있어요' : pp ? `${pp.nick} 님 자리예요${pp.shell ? ' · 조개를 누르면 쪽지를 읽을 수 있어요' : ''}${pp.sand ? ' · 앞에 모래글씨도 남겼어요' : ''}` : '이 자리의 조개를 누르면 쪽지를 읽을 수 있어요', 5000); }
 };
 $('btn-view').addEventListener('click', () => S.setView('bird'));
 // 세로 휴대폰: 해변 전체를 넓게 그리고 좌우로 밀어서 보기
@@ -135,7 +135,7 @@ fillFonts(); (window.__ASSETS ? Promise.resolve(false) : loadCustomFont()).then(
 $('sand-text').addEventListener('input', () => { drawPrev(); sfx.sand(1); }); $('sand-font').addEventListener('change', drawPrev);
 function setMode(m) { mode = m; $('tab-hand').setAttribute('aria-pressed', String(m === 'hand')); $('tab-type').setAttribute('aria-pressed', String(m === 'type')); $('pane-hand').hidden = m !== 'hand'; $('pane-type').hidden = m !== 'type'; $('sand-undo').hidden = m !== 'hand'; if (m === 'type') { drawPrev(); $('sand-text').focus(); } else drawPad(); }
 $('tab-hand').addEventListener('click', () => setMode('hand')); $('tab-type').addEventListener('click', () => setMode('type'));
-$('act-sand').addEventListener('click', () => { closePanes(); $('dlg-sand').hidden = false; setMode(mode); });
+$('act-sand').addEventListener('click', () => { closePanes(); $('dlg-sand').hidden = false; setMode(mode); share?.sandOpened(); });
 $('sand-undo').addEventListener('click', () => { strokes.pop(); drawPad(); });
 $('sand-clear').addEventListener('click', () => { if (mode === 'hand') { strokes = []; drawPad(); } else { $('sand-text').value = ''; drawPrev(); } });
 $('sand-cancel').addEventListener('click', () => { $('dlg-sand').hidden = true; });
@@ -148,7 +148,7 @@ $('sand-ok').addEventListener('click', async () => {
   if (S.view !== 'seat') S.setView('seat');
   sound(true); S.act('write'); S.writeSand(spec, { delay: 0.75 });
   try { localStorage.setItem(SAND_KEY, JSON.stringify(spec)); } catch { /* 저장 불가: 이번 접속 동안만 */ }
-  journal.addSand(spec);
+  journal.addSand(spec); share?.sandSaved(spec);
   setTimeout(() => tip('모래에 글씨를 새겼어요. 지금까지 쓴 글은 📒 남긴 글에 모두 모여 있어요', 4500), 2600);
 });
 // 지난번에 남긴 모래글씨 복원

@@ -9,7 +9,7 @@ import * as PR from './props.js';
 import { createCap, createHeadset } from './chibi.js';
 import { createSeasonHat, createScarf } from './hats.js';
 import * as XM from './xmas.js';
-import { textToCanvas, FONTS, sandMask } from './sandtext.js';
+import { textToCanvas, FONTS, sandMask, engraveCanvas } from './sandtext.js';
 import { createBoat, createIsland, createGull, createCrab, createMotes } from './life.js';
 
 /** 품질 3단계. 모바일 기본 = 보통, PC 기본 = 높음. ?quality=low|mid|high 로 강제 */
@@ -287,41 +287,72 @@ export function createScene(canvas, audio = null) {
   const others = new THREE.Group(); others.visible = false; scene.add(others);
   const addOther = (o, x, z, ry = 0, sc = 1) => { o.position.x = x; o.position.z = z; o.rotation.y = ry; o.scale.setScalar(sc); others.add(o); if (o.userData.update) updaters.push(o); return o; };
   const labelTex = (text, bg = 'rgba(255,248,236,0.92)', fg = '#5a4034') => {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 112; const x = c.getContext('2d');
-    x.font = '600 44px "Gaegu", "Nanum Pen Script", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'; const tw = Math.min(480, x.measureText(text).width + 56);
-    x.fillStyle = bg; x.beginPath(); x.roundRect(256 - tw / 2, 14, tw, 84, 42); x.fill(); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 256, 58, 440);
+    const [t1, t2] = String(text).split('\n'); const c = document.createElement('canvas'); c.width = 512; c.height = t2 ? 210 : 112; const x = c.getContext('2d');
+    const F = '"Gaegu", "Nanum Pen Script", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+    x.font = `600 44px ${F}`; let tw = x.measureText(t1).width; if (t2) { x.font = `400 40px ${F}`; tw = Math.max(tw, x.measureText(t2).width); } tw = Math.min(496, tw + 56);
+    x.fillStyle = bg; x.beginPath(); x.roundRect(256 - tw / 2, 14, tw, c.height - 28, 42); x.fill(); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = `600 44px ${F}`; x.fillText(t1, 256, t2 ? 60 : 58, 450);
+    if (t2) { x.font = `400 40px ${F}`; x.fillStyle = '#7a6052'; x.fillText(t2, 256, 142, 450); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   };
-  const labels = [], spots = [{ x: SPOT.x, z: SPOT.z, mine: true }], otherShells = [];
+  const labels = [], spots = [{ x: SPOT.x, z: SPOT.z, mine: true, seat: -1 }], otherShells = [];
   const sampleNotes = [['바다의 뚜껑', '파도 소리 들으면서 읽으니까 문장이 더 천천히 들어온다'], ['작은 것들의 신', '오늘은 스무 쪽. 내일 또 올게'], ['어린 왕자', '길들인다는 건 시간을 쓰는 일'], ['달러구트 꿈 백화점', '졸리지만 한 장만 더'], ['모모', '시간은 삶이고 삶은 마음속에 있다'], ['긴긴밤', '노을이 예뻐서 책을 잠깐 덮었다']];
-  const addLabel = (text, x, z, y = 0.6, bg) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(text, bg), transparent: true, depthTest: false, depthWrite: false })); sp.scale.set(3.7, 0.81, 1); sp.position.set(x, y, z); sp.renderOrder = 50; sp.userData.text = text; sp.userData.bg = bg; others.add(sp); labels.push(sp); return sp; };
-  const sandTexts = [];
+  const addLabel = (text, x, z, y = 0.6, bg) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(text, bg), transparent: true, depthTest: false, depthWrite: false })); sp.scale.set(3.7, String(text).includes('\n') ? 1.52 : 0.81, 1); sp.position.set(x, y, z); sp.renderOrder = 50; sp.userData.text = text; sp.userData.bg = bg; others.add(sp); labels.push(sp); return sp; };
+  const sandTexts = [], sampleSand = [];
   const addSandText = (text, x, z, ry, w = 2.6) => {
     const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.85 });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 3), mat); m.rotation.set(-Math.PI / 2, 0, ry); m.position.set(x, 0.006, z); m.renderOrder = 2; others.add(m);
     const draw = () => { const c = document.createElement('canvas'); c.width = 768; c.height = 256; const g = c.getContext('2d'); g.globalAlpha = 0.7; g.drawImage(textToCanvas(text, FONTS[0], '#fff0d8'), 2, 3); g.globalAlpha = 1; g.drawImage(textToCanvas(text, FONTS[0], '#8a5644'), 0, 0); mat.map?.dispose(); mat.map = new THREE.CanvasTexture(c); mat.map.colorSpace = THREE.SRGBColorSpace; mat.needsUpdate = true; };
-    draw(); sandTexts.push(draw);
+    draw(); sandTexts.push(draw); sampleSand.push(m);
   };
   const stepMat = new THREE.MeshBasicMaterial({ color: '#7a4a3c', transparent: true, opacity: 0.3, depthWrite: false });
   const stepGeo = new THREE.CircleGeometry(0.07, 10);
   const addSteps = (x0, z0, x1, z1) => { const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.32), ang = Math.atan2(x1 - x0, z1 - z0);
     for (let i = 0; i <= n; i++) { const u = i / n, sd = i % 2 ? 1 : -1, m = new THREE.Mesh(stepGeo, stepMat); m.rotation.set(-Math.PI / 2, 0, ang); m.scale.set(0.7, 1.25, 1);
       m.position.set(x0 + (x1 - x0) * u + Math.cos(ang) * 0.09 * sd + Math.sin(u * 9) * 0.05, 0.005, z0 + (z1 - z0) * u - Math.sin(ang) * 0.09 * sd); m.renderOrder = 2; others.add(m); } };
+  // 다른 사람 자리: 자리마다 이름표·조개·모래글씨를 기억해 두고, 실제 사람이 남긴 글이 오면 바꿔 끼운다 (setPeople)
+  const seats = [];
+  const SAND_AT = [[0.35, 1.5], [-0.4, 1.3], [0.35, 1.45], [0.35, 1.45], [0.1, 1.5], [0.35, 1.45]];   // 자리마다 모래글씨 놓을 곳 (옆 자리와 안 겹치게)
   [[-5.4, 1.2, '#6fa8c9', 0.3, '소미 · 읽는 중'], [4.9, 0.4, '#f2c14e', -0.4, '바다곰 · 읽는 중'], [-2.9, 4.0, '#b98ad0', 0.8, null], [3.2, 3.6, '#7cc4a0', -0.2, '달빛 · 쉬는 중'], [8.2, 2.6, '#ee8f78', 0.5, null], [-8.4, 3.4, '#f0a8b8', -0.6, null]].forEach(([x, z, col, ry, name], i) => {
     const p = addOther(PR.createParasol(col, '#fbeeda'), x, z, ry, 0.86); p.rotation.z = 0.08 * (i % 2 ? 1 : -1);
     addOther(PR.createMat(), x + 0.9, z + 0.6, ry + 0.4, 0.9);
-    const osh = addOther(i % 2 ? PR.createConch() : PR.createShell(shellCols[i % 6]), x - 0.5, z + 1.0, i, 1.0); otherShells.push({ o: osh, who: name ? name.split(' ')[0] : '누군가', title: sampleNotes[i][0], text: sampleNotes[i][1] });
-    spots.push({ x: x + 0.3, z: z + 0.4 });
+    const osh = addOther(i % 2 ? PR.createConch() : PR.createShell(shellCols[i % 6]), x - 0.5, z + 1.0, i, 1.0);
+    const entry = { o: osh, who: name ? name.split(' ')[0] : '누군가', title: sampleNotes[i][0], text: sampleNotes[i][1] }; otherShells.push(entry);
+    spots.push({ x: x + 0.3, z: z + 0.4, mine: false, seat: i });
     if (i % 3 === 0) addOther(PR.createBall(), x + 1.7, z - 0.3, 0, 0.9);
-    if (name) addLabel(name, x, z - 1.5, 0.6);
+    const label = addLabel(name || '', x, z - 1.5, 0.6); label.visible = !!name;
+    seats.push({ x, z, ry, name, entry, label, sample: { ...entry }, sand: null, at: SAND_AT[i] });
   });
   addOther(PR.createCastle(), -6.6, 4.4, 0.5, 0.9); addOther(PR.createCastle(), 6.3, 4.6, -0.8, 0.75);
   // 비어 있는 자리: 돗자리와 조개만 남고, 발자국이 멀어진다
   addOther(PR.createMat(), 5.6, -0.4 + 2.6, -0.3, 0.9); addOther(PR.createShell('#f7c9b6'), 6.5, 2.9, 1, 0.9); addOther(PR.createConch(), 5.0, 3.0, 2, 0.8);
-  spots.push({ x: 5.7, z: 2.6 });
+  spots.push({ x: 5.7, z: 2.6, mine: false, seat: -1 });
   addLabel('10분 전에 집에 갔어요', 5.8, 1.35, 0.6, 'rgba(255,236,214,0.94)'); addSteps(6.2, 2.9, 10.5, 5.6);
   addSteps(-5.0, 1.9, -3.4, -0.9); addSteps(3.0, 3.2, 1.6, 5.8); addSteps(-8.0, 4.0, -10.5, 2.0);
   addSandText('오늘도 수고했어', -3.3, 1.9, 0.12); addSandText('소미 다녀감', 2.6, 1.5, -0.1, 2.0); addSandText('또 올게 바다야', -6.6, 2.5, 0.2, 2.4); addSandText('한 장만 더', 7.2, 1.0, -0.15, 2.0);
+  // 실제 사람들: [{ nick, shell: {id,title,text}|null, sand: spec|null }] 를 앞자리부터 채운다. 빈 자리는 예시 그대로(이름표 없이)
+  const setLabel = (sp, text) => { sp.userData.text = text; sp.material.map?.dispose(); sp.material.map = labelTex(text, sp.userData.bg); sp.scale.y = text.includes('\n') ? 1.52 : 0.81; sp.visible = !!text; };
+  const cut = (t, n) => { const a = [...String(t || '').replace(/\s+/g, ' ').trim()]; return a.length > n ? a.slice(0, n).join('') + '…' : a.join(''); };
+  function setPeople(people = []) {
+    const real = people.length > 0;
+    sampleSand.forEach((m) => { m.visible = !real; });
+    seats.forEach((st, i) => {
+      const pp = people[i]; st.person = pp || null;
+      if (st.sand) { st.sand.visible = false; }
+      if (!pp) { Object.assign(st.entry, st.sample); st.entry.o.visible = true; setLabel(st.label, real ? '' : (st.name || '')); return; }
+      const sh = pp.shell;
+      setLabel(st.label, sh ? `${cut(pp.nick, 12)}\n${sh.title ? '『' + cut(sh.title, 10) + '』 ' : ''}${cut(sh.text || sh.title, sh.title ? 8 : 14)}` : cut(pp.nick, 12));
+      if (sh) Object.assign(st.entry, { id: sh.id, who: pp.nick, title: sh.title, text: sh.text, sample: false }); st.entry.o.visible = !!sh;
+      if (pp.sand) {
+        if (!st.sand) {
+          const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+          st.sand = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3 / 3), mat); st.sand.rotation.set(-Math.PI / 2, 0, st.ry * 0.2); st.sand.position.set(st.x + st.at[0], 0.007, st.z + st.at[1]); st.sand.renderOrder = 2; others.add(st.sand);
+          st.sandCv = document.createElement('canvas'); st.sandCv.width = 768; st.sandCv.height = 256; mat.map = new THREE.CanvasTexture(st.sandCv); mat.map.colorSpace = THREE.SRGBColorSpace;
+        }
+        engraveCanvas(st.sandCv, pp.sand); st.sand.material.map.needsUpdate = true; st.sand.visible = true;
+      }
+    });
+  }
   [[-1.8, 2.6], [1.4, 4.3], [-4.2, 3.1], [6.9, 3.9], [-7.3, 1.5], [9.2, 4.4], [0.6, 5.4], [-9.4, 4.9]].forEach(([x, z], i) => addOther(i % 3 ? PR.createShell(shellCols[i % 6]) : PR.createStarfish(i % 2 ? '#f6b56a' : '#e88aa0'), x, z, i * 1.3, 0.85));
   // 내 자리 표시
   const myRing = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.36, 48), new THREE.MeshBasicMaterial({ color: '#fff3c8', transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -406,7 +437,11 @@ export function createScene(canvas, audio = null) {
     const wide = W / H > 1 ? 1 : 0;
     const seatFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(base.fov) / 2) / zoom));
     if (view === 'bird') { camT.pos.set(look.x * (wide ? 4.5 : 6.5), wide ? 13.5 : 15, 3.4 + look.y * 3.2); camT.pitch = -1.32; camT.fov = wide ? 52 : 64; }
-    else if (view === 'focus') { camT.pos.set(focus.x, wide ? 4.3 : 5.6, focus.z + (wide ? 3.3 : 3.6)); camT.pitch = -0.93; camT.fov = wide ? 44 : 54; }   // 한 번 더 물러난 화면: 조개와 글씨가 한눈에 보이고 누르기 쉽다
+    else if (view === 'focus') {   // 세로 휴대폰은 실제로 보이는 폭(Wa)이 좁아서 조금 더 물러나고, 가상 화면 중 보이는 부분의 가운데에 자리가 오게 옆으로 맞춘다
+      const tall = Wa / H < 0.8, hh = tall ? 6.4 : wide ? 4.3 : 5.6, dz = tall ? 4.2 : wide ? 3.3 : 3.6; camT.fov = tall ? 52 : wide ? 44 : 54; camT.pitch = -0.93;
+      const sliceX = W > Wa + 0.5 ? ((OX + Wa / 2) / W) * 2 - 1 : 0, shift = sliceX * Math.tan(THREE.MathUtils.degToRad(camT.fov) / 2) * (W / H) * Math.hypot(hh, dz + 0.4);
+      camT.pos.set(focus.x - shift, hh, focus.z + dz);
+    }   // 한 번 더 물러난 화면: 조개와 글씨가 한눈에 보이고 누르기 쉽다
     else { camT.pos.set(base.pos.x + truck, base.pos.y - 0.1 * Math.max(0, fwd), base.pos.z - fwd); camT.pitch = -base.pitch; camT.fov = seatFov; }
     if (!cam.init || snap === true) { cam.pos.copy(camT.pos); cam.pitch = camT.pitch; cam.fov = camT.fov; cam.init = true; }
     else { const a = Math.min(1, camDt * 3.2); cam.pos.lerp(camT.pos, a); cam.pitch += (camT.pitch - cam.pitch) * a; cam.fov += (camT.fov - cam.fov) * a; }
@@ -439,7 +474,7 @@ export function createScene(canvas, audio = null) {
     if (view === 'focus') {     // 조개 누르기 (작은 화면에서도 누르기 쉽게 넉넉히)
       let best = null, bd = 56;
       shells.forEach((sh, i) => { const [sx, sy] = screenOf(sh.position); const d = Math.hypot(sx - mx, sy - my); if (d < bd) { bd = d; best = () => pick.onShell?.(i); } });
-      otherShells.forEach((os) => { const [sx, sy] = screenOf(os.o.position); const d = Math.hypot(sx - mx, sy - my); if (d < bd) { bd = d; best = () => pick.onOther?.(os); } });
+      otherShells.forEach((os) => { if (!os.o.visible) return; const [sx, sy] = screenOf(os.o.position); const d = Math.hypot(sx - mx, sy - my); if (d < bd) { bd = d; best = () => pick.onOther?.(os); } });
       best?.();
     }
   });
@@ -683,7 +718,7 @@ export function createScene(canvas, audio = null) {
     setNightTarget: (v) => { dusk.to = v; if (dusk.nightForced === null) dusk.nightForced = dusk.night; if (v === 0) dusk.forced = 0; },
     setFire: (on) => { fireWant = on && dusk.night > 0.25 ? 1 : 0; return fireWant === 1; }, get fireOn() { return fireWant === 1; },
     showBottle: (on) => { bottle.visible = on; }, get bottleVisible() { return bottle.visible; },
-    showNotebook: (on) => { notebook.visible = on; }, get notebook() { return notebook; }, otherShells,
+    showNotebook: (on) => { notebook.visible = on; }, get notebook() { return notebook; }, otherShells, setPeople, seatPerson: (i) => seats[i]?.person || null,
     setCastleLevel: (n, o) => castle.userData.setLevel(n, o), addCrabFriend: () => { crab2.visible = true; },
     Q, qName, renderer, camera, refCam, beach, look, setLook, stampTest, groundFromStage, screenOf, stageOf,
     objects: { crab, shells, pebbles, parasol, seal }, xmas: XON, motion,

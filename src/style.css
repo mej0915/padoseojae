@@ -163,7 +163,7 @@ button[hidden], .tip[hidden] { display: none; }
 
 /* 🌊 모두의 쪽지 */
 .share-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; } .share-row input[type="checkbox"] { width: 18px; height: 18px; }
-.share-row #share-nick { flex: 1; min-width: 120px; font-size: 15px; padding: 6px 10px; }
+.share-row #share-nick, .share-row #share-nick-sand { flex: 1; min-width: 120px; font-size: 15px; padding: 6px 10px; }
 
 /* 누른 자리 물결 */
 .tap-ring { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2px solid rgba(255, 250, 235, .7); pointer-events: none; z-index: 3; animation: tapring .6s ease-out forwards; }

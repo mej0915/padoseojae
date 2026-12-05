@@ -148,3 +148,43 @@ export function engraveCanvas(cv, spec, p = 1) {
   }
   x.globalAlpha = 1;
 }
+
+// ----- 모래글씨를 '모두의 쪽지'(글자 200자 칸)에 담기 -----
+// 글자로 쓴 것: "t|서체|글", 손으로 쓴 것: "h|" + 점 하나를 한글 한 글자(가~)로 (가로 128칸 × 세로 64칸), 획 사이는 띄어쓰기.
+// 칸에 다 안 들어가면 획을 조금씩 단순하게(거의 일직선인 점은 빼고) 줄여 넣는다.
+const BODY_MAX = 200;
+function simplify(pts, eps) {   // 더글러스-포이커: 가로:세로 = 3:1 비율로 거리 계산
+  if (pts.length < 3) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const st = [[0, pts.length - 1]];
+  while (st.length) {
+    const [a, b] = st.pop(); const ax = pts[a][0] * 3, ay = pts[a][1], bx = pts[b][0] * 3, by = pts[b][1], L = Math.hypot(bx - ax, by - ay);
+    let md = 0, mi = -1;
+    for (let i = a + 1; i < b; i++) { const px = pts[i][0] * 3, py = pts[i][1]; const d = L < 1e-6 ? Math.hypot(px - ax, py - ay) : Math.abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / L; if (d > md) { md = d; mi = i; } }
+    if (md > eps && mi > 0) { keep[mi] = 1; st.push([a, mi], [mi, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+const q = (v, n) => Math.max(0, Math.min(n - 1, Math.round(v * (n - 1))));
+export function encodeSand(spec) {
+  if (spec.text) return `t|${spec.font || 'pen'}|${spec.text}`.slice(0, BODY_MAX);
+  for (let eps = 0.003; eps < 0.2; eps *= 1.35) {
+    const parts = spec.strokes.map((s) => {
+      let out = '', last = -1;
+      for (const p of simplify(s, eps)) { const k = q(p[0], 128) * 64 + q(p[1], 64); if (k !== last) out += String.fromCharCode(0xac00 + k); last = k; }
+      return out;
+    }).filter(Boolean);
+    const body = 'h|' + parts.join(' ');
+    if (body.length <= BODY_MAX) return body;
+  }
+  return null;
+}
+export function decodeSand(body) {
+  if (typeof body !== 'string') return null;
+  if (body.startsWith('t|')) { const [, font, ...rest] = body.split('|'); const text = rest.join('|'); return text ? { text, font } : null; }
+  if (body.startsWith('h|')) {
+    const strokes = body.slice(2).split(' ').filter(Boolean).map((w) => [...w].map((ch) => { const k = ch.charCodeAt(0) - 0xac00; return [Math.floor(k / 64) / 127, (k % 64) / 63, 1]; }));
+    return strokes.length ? { strokes } : null;
+  }
+  return null;
+}
