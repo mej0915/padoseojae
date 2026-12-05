@@ -338,7 +338,7 @@ export function createScene(canvas, audio = null) {
     st.emberGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: emberTex, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, opacity: 0 })); st.emberGlow.scale.setScalar(0.95); st.emberGlow.position.set(st.x - 1.0, 0.1, st.z + 0.55); glowScene.add(st.emberGlow);
   });
   const visitLamp = PR.createLantern(); visitLamp.scale.setScalar(1.25); visitLamp.visible = false; scene.add(visitLamp); updaters.push(visitLamp);
-  const visitGlow = mkGlow(0.8); let visitK = 0, visitSeat = -1;
+  const visitGlow = mkGlow(0.8); let visitK = 0, visitSeat = -1, labelsLit = false;
   addOther(PR.createCastle(), -6.6, 4.4, 0.5, 0.9); addOther(PR.createCastle(), 6.3, 4.6, -0.8, 0.75);
   // 비어 있는 자리: 돗자리와 조개만 남고, 발자국이 멀어진다
   addOther(PR.createMat(), 5.6, -0.4 + 2.6, -0.3, 0.9); addOther(PR.createShell('#f7c9b6'), 6.5, 2.9, 1, 0.9); addOther(PR.createConch(), 5.0, 3.0, 2, 0.8);
@@ -692,6 +692,8 @@ export function createScene(canvas, audio = null) {
     parasol.userData.top.rotation.z = Math.sin(simT * 0.7) * 0.012; parasol.userData.top.rotation.x = Math.sin(simT * 0.53 + 1) * 0.01;
     if (!printed && simT > 0.6) { printed = true; stampPrints(); }
     others.visible = bird.k > 0.03;
+    { const toGlow = dusk.night > 0.3; if (toGlow !== labelsLit) { labelsLit = toGlow; for (const sp of labels) (toGlow ? glowScene : others).add(sp); } }   // 밤: 별명 말풍선은 어둡게 칠한 뒤에 그려서 또렷하게
+    for (const sp of labels) sp.visible = !!sp.userData.text && (!labelsLit || others.visible);
     if (others.visible) { for (const sp of labels) sp.material.opacity = bird.b; myRing.material.opacity = (0.55 + 0.3 * Math.sin(simT * 2.4)) * bird.b; myRing.scale.setScalar(1 + 0.04 * Math.sin(simT * 2.4)); }
     const hop = view === 'focus' ? 1 : 0;
     canopyK += ((view === 'focus' && focus.mine ? 0.28 : 1) - canopyK) * Math.min(1, dt / timescale * 3); if (Math.abs(canopyK - lastCanopy) > 0.005) { lastCanopy = canopyK; parasol.userData.top.traverse((o) => { if (o.material && !o.userData.isOutline) { o.material.transparent = canopyK < 0.99; o.material.opacity = canopyK; } }); }

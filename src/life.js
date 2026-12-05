@@ -83,8 +83,16 @@ export function createCrab(color = '#ea7458', range = 0.6, ph = 0) {
     c.add(p); legs.push({ p, s, i });
   }
   // 땀방울(모닥불 근처에서 화들짝)과 한숨 김
-  const dropMat = new THREE.MeshBasicMaterial({ color: '#e4f6ff', transparent: true, opacity: 0, toneMapped: false });
-  const drops = [[-0.09, 0.17, -0.03, 0], [0.1, 0.16, -0.01, 0.45], [0.02, 0.2, 0.03, 0.8]].map(([dx, dy, dz, off]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), dropMat); m.scale.set(0.8, 1.35, 0.8); m.position.set(dx, dy, dz); m.userData.p = [dx, dy, dz, off]; c.add(m); return m; });
+  // 땀방울: 위는 뾰족, 아래는 동그란 물방울(파란 테두리 + 하얀 반짝)이 머리 양옆에서 삐질 솟았다가 볼을 따라 흘러내림
+  const dropGeo = (() => { const pts = [], R = 0.026; for (let i = 0; i <= 18; i++) { const th = (i / 18) * Math.PI; pts.push(new THREE.Vector2(Math.max(0.0001, R * Math.sin(th) * Math.pow(1 - th / Math.PI, 0.55) * 1.25), -R * Math.cos(th) * 1.5)); } return new THREE.LatheGeometry(pts, 14); })();
+  const dropMat = new THREE.MeshBasicMaterial({ color: '#b8e6ff', transparent: true, opacity: 0, toneMapped: false });
+  const dropRim = new THREE.MeshBasicMaterial({ color: '#3f8fd0', side: THREE.BackSide, transparent: true, opacity: 0, toneMapped: false });
+  const dropHi = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, toneMapped: false });
+  const drops = [[-0.085, 0.16, -0.05, 0, -1], [0.09, 0.15, -0.04, 0.5, 1], [0.035, 0.2, -0.02, 0.25, 1]].map(([dx, dy, dz, off, side]) => {
+    const m = new THREE.Group(); const body = new THREE.Mesh(dropGeo, dropMat); m.add(body);
+    const rim = new THREE.Mesh(dropGeo, dropRim); rim.scale.setScalar(1.18); rim.position.y = -0.002; m.add(rim);
+    const hi = new THREE.Mesh(new THREE.SphereGeometry(0.007, 6, 4), dropHi); hi.position.set(-0.008, 0.004, 0.02); m.add(hi);
+    m.rotation.z = side * 0.45; m.position.set(dx, dy, dz); m.userData.p = [dx, dy, dz, off, side]; c.add(m); return m; });
   const puffMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false });
   const puffs = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), puffMat.clone()); m.visible = false; c.add(m); return m; });
   // S10: 반경 range 안에서 마음대로 옆걸음으로 돌아다님 (화면 밖으로 나갔다 들어오기도 함)
@@ -92,18 +100,20 @@ export function createCrab(color = '#ea7458', range = 0.6, ph = 0) {
   let flee = 0, sigh = 0, sweat = 0;   // 모닥불: 도망 중 / 한숨 중 / 땀
   g.userData.heat = null;   // { x, z, r } (이 꽃게 묶음 기준 좌표): 장면에서 모닥불이 켜져 있을 때 넣어 줌
   const tooHot = (px, pz, k = 1) => { const h = g.userData.heat; return !!h && Math.hypot(px - h.x, pz - h.z) < h.r * k; };
-  const pickTarget = () => { for (let n = 0; n < 8; n++) { const a = rnd() * Math.PI * 2, r = range * Math.sqrt(rnd()); tx = Math.cos(a) * r; tz = Math.sin(a) * r * 0.7; if (!tooHot(tx, tz, 1.5)) return; } const h = g.userData.heat; if (h) { const a = Math.atan2(z - h.z, x - h.x); tx = h.x + Math.cos(a) * h.r * 1.8; tz = h.z + Math.sin(a) * h.r * 1.8; } };
+  let clock = 0, lastFlee = -99;   // 한 번 혼나고도 잊을 만하면(20초쯤 뒤) 가끔 또 불 쪽으로 슬금슬금 (보는 재미)
+  const pickTarget = () => { const h0 = g.userData.heat; if (h0 && clock - lastFlee > 20 && rnd() < 0.35) { const a = rnd() * Math.PI * 2; tx = h0.x + Math.cos(a) * h0.r * 0.6; tz = h0.z + Math.sin(a) * h0.r * 0.6; return; }
+    for (let n = 0; n < 8; n++) { const a = rnd() * Math.PI * 2, r = range * Math.sqrt(rnd()); tx = Math.cos(a) * r; tz = Math.sin(a) * r * 0.7; if (!tooHot(tx, tz, 1.5)) return; } const h = g.userData.heat; if (h) { const a = Math.atan2(z - h.z, x - h.x); tx = h.x + Math.cos(a) * h.r * 1.8; tz = h.z + Math.sin(a) * h.r * 1.8; } };
   g.userData.state = () => ({ flee, sigh, sweat, x, z });
   g.userData.setPos = (px, pz) => { x = px; z = pz; tx = px; tz = pz; pause = 0.3; };
   g.userData.poke = () => { wave = 1; startle = 0.35; pause = Math.max(pause, 0.6); };
   g.userData.worldPos = (v) => { v.set(x, 0.08, z); return c.parent.localToWorld(v); };
   g.userData.update = (t, dt) => {
-    const d = Math.min(dt, 0.1);
+    const d = Math.min(dt, 0.1); clock += d;
     startle = Math.max(0, startle - d);
     // 모닥불에 너무 가까워지면: 깜짝 놀라 땀 흘리며 뒷걸음질 → 멀어지면 휴 한숨
     if (!flee && tooHot(x, z)) {
       const h = g.userData.heat, a = Math.atan2(z - h.z, x - h.x) + (rnd() - 0.5) * 0.5;
-      flee = 1; sigh = 0; startle = 0.35; wave = 1; sweat = 1; pause = 0.35;   // 놀라서 잠깐 굳었다가
+      flee = 1; lastFlee = clock; sigh = 0; startle = 0.35; wave = 1; sweat = 1; pause = 0.35;   // 놀라서 잠깐 굳었다가
       tx = h.x + Math.cos(a) * h.r * 1.9; tz = h.z + Math.sin(a) * h.r * 1.9;
     }
     if (pause > 0) { pause -= d; if (pause <= 0 && !flee) pickTarget(); }
@@ -126,8 +136,10 @@ export function createCrab(color = '#ea7458', range = 0.6, ph = 0) {
     for (const e of eyes) e.rotation.x = Math.sin(t * 1.7 + ph) * 0.12 + startle * 1.2;
     // 땀: 도망치는 동안 또렷, 한숨 쉬며 사라짐
     sweat = flee ? 1 : Math.max(0, sweat - d * 0.5);
-    dropMat.opacity = Math.min(1, sweat * 1.4) * 0.9;
-    for (const m of drops) { m.visible = sweat > 0.02; const [dx, dy, dz, off] = m.userData.p, u = (t * 1.6 + off) % 1; m.position.set(dx + Math.sign(dx || 1) * u * 0.03, dy - u * 0.07, dz); m.scale.set(0.8, 1.35, 0.8).multiplyScalar(1 - u * 0.4); }
+    { const a = Math.min(1, sweat * 1.4); dropMat.opacity = a * 0.95; dropRim.opacity = a * 0.9; dropHi.opacity = a; }
+    for (const m of drops) { m.visible = sweat > 0.02; const [dx, dy, dz, off, side] = m.userData.p, u = (t * 1.1 + off) % 1;
+      const pop = Math.min(1, u / 0.18), slide = Math.max(0, (u - 0.25) / 0.75);   // 삐질 솟아나고 → 볼을 따라 주르륵
+      m.position.set(dx + side * (0.015 * pop + 0.03 * slide), dy + 0.015 * pop - 0.09 * slide * slide, dz); m.scale.setScalar((0.4 + 0.6 * pop) * (1 - 0.35 * slide)); }
     if (flee) { for (const l of legs) l.p.rotation.z *= 1.5; c.rotation.z += Math.sin(t * 30) * 0.04; }   // 허둥지둥
     // 한숨: 몸이 '휴~' 하고 내려앉고, 앞으로 하얀 김이 퐁퐁
     if (sigh > 0) {
