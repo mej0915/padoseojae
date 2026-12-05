@@ -105,6 +105,10 @@ void main(){
     o.rgb *= 1.0 - uNight * 0.6 * (1.0 - keep);
     o.rgb = mix(o.rgb, o.rgb * vec3(0.82, 0.86, 1.08), uNight * (1.0 - keep) * 0.6);
     o.rgb *= 1.0 - uXDark * uNight * (1.0 - keep * 0.7);   /* 크리스마스: 밤을 더 어둡게 (눈이 잘 보이게) */
+    /* 밤하늘은 깜깜하게: 하늘은 불빛과 상관없이 많이 어둡게, 먼 바다도 한 번 더 (별·달은 이 뒤에 더해져서 그대로 밝음) */
+    { float skyM = smoothstep(uHor - 0.02, uHor + 0.05, uv.y) * uSkyK;
+      o.rgb *= 1.0 - uNight * skyM * 0.75;
+      o.rgb *= 1.0 - uNight * (1.0 - skyM) * 0.3 * (1.0 - keep); }
     float skyN = step(uHor + 0.006, uv.y);
     vec2 cellP = (px + vec2(uOX, 0.0)) / 22.0, cell = floor(cellP), f = fract(cellP);
     float hs = h21(cell), on = step(0.66, h21(cell + 9.1));
@@ -280,7 +284,8 @@ export function createScene(canvas, audio = null) {
   const boat1 = createBoat(7.5); boat1.position.set(-22, 0, -125); scene.add(boat1); updaters.push(boat1);
   const boat2 = createBoat(9, '#8f7aa6', '#ffe9d6'); boat2.position.set(30, 0, -300); scene.add(boat2); updaters.push(boat2);
   const island = createIsland(); island.position.set(-58, 0, -560); island.scale.setScalar(1.35); scene.add(island); updaters.push(island);
-  for (const o of [createGull({ cx: -6, cy: 7, cz: -34, rx: 15, rz: 6, speed: 0.2, ph: 0 }), createGull({ cx: 6, cy: 8.5, cz: -44, rx: 18, rz: 8, speed: -0.16, ph: 2.2, size: 1.1 }), createGull({ cx: -2, cy: 4.2, cz: -17, rx: 7, rz: 3, speed: 0.27, ph: 4.1, size: 0.8 })]) { scene.add(o); updaters.push(o); }
+  const gulls = [createGull({ cx: -6, cy: 7, cz: -34, rx: 15, rz: 6, speed: 0.2, ph: 0 }), createGull({ cx: 6, cy: 8.5, cz: -44, rx: 18, rz: 8, speed: -0.16, ph: 2.2, size: 1.1 }), createGull({ cx: -2, cy: 4.2, cz: -17, rx: 7, rz: 3, speed: 0.27, ph: 4.1, size: 0.8 })];
+  for (const o of gulls) { scene.add(o); updaters.push(o); }
   const motes = createMotes(Q.finish ? 46 : 24); scene.add(motes); updaters.push(motes);
 
   // ----- 하늘에서 보기(버드뷰)용: 다른 사람들의 자리와 흔적. 지금은 꾸며 둔 예시이고, 나중에 실제 이용자 자리로 바뀔 곳 -----
@@ -619,13 +624,13 @@ export function createScene(canvas, audio = null) {
     const nk = night;
     for (let i = 0; i < tips.length; i++) { tips[i].material.emissive.copy(warmEm).multiplyScalar(nk * 0.9); tips[i].getWorldPosition(tmp2); tipGlows[i].position.copy(tmp2); tipGlows[i].material.opacity = nk * (0.75 + 0.25 * Math.sin(simT * 2.3 + i)); }
     lantern.userData.setOn(ss((night - 0.15) / 0.3)); lantern.userData.glowAt.getWorldPosition(tmp2); lanternGlow.position.copy(tmp2); lanternGlow.material.opacity = ss((night - 0.15) / 0.3) * (0.85 + 0.15 * Math.sin(simT * 7.3));
-    { const [lx, ly] = screenOf(tmp2); finishU.uLamp0.value.set(lx / Wa, 1 - ly / H, 0.32 * Math.min(1, H / W * 1.6, W / H * 1.15)); }
-    { tmp2.set(parasol.position.x, 1.3, parasol.position.z); const [px2, py2] = screenOf(tmp2); finishU.uLamp1.value.set(px2 / Wa, 1 - py2 / H, 0.42 * Math.min(1, H / W * 1.6, W / H * 1.15)); }
+    { const [lx, ly] = screenOf(tmp2); finishU.uLamp0.value.set(lx / Wa, 1 - ly / H, 0.32 * Math.min(1, H / W * 1.6, Wa / H * 1.15)); }
+    { tmp2.set(parasol.position.x, 1.3, parasol.position.z); const [px2, py2] = screenOf(tmp2); finishU.uLamp1.value.set(px2 / Wa, 1 - py2 / H, 0.42 * Math.min(1, H / W * 1.6, Wa / H * 1.15)); }
     // S11 모닥불·반딧불·물가 빛
     if (night < 0.25) fireWant = 0;   // 낮에도 불 꺼진 모닥불 자리(돌·장작)는 남겨 둠
     fireK += (fireWant - fireK) * Math.min(1, camDt * 1.5); fire.userData.setOn(fireK);
     fire.userData.glowAt.getWorldPosition(tmp2); fireGlow.position.copy(tmp2); fireGlow.material.opacity = fireK * (0.36 + 0.1 * Math.sin(simT * 9.1) * Math.sin(simT * 3.7));
-    { const [fx, fy] = screenOf(tmp2); finishU.uLamp2.value.set(fx / Wa, 1 - fy / H, 0.5 * Math.min(1, H / W * 1.6, W / H * 1.15) * fireK); }
+    { const [fx, fy] = screenOf(tmp2); finishU.uLamp2.value.set(fx / Wa, 1 - fy / H, 0.5 * Math.min(1, H / W * 1.6, Wa / H * 1.15) * fireK); }
     { const fp = flyPts.geometry.attributes.position.array, fa = flyPts.geometry.attributes.aA.array, kF = ss((night - 0.5) / 0.4); flies.forEach((u, i) => { fp[i * 3] = u.x + Math.sin(simT * u.sp + u.ph) * 0.5; fp[i * 3 + 1] = u.y + Math.sin(simT * u.sp * 1.7 + u.ph * 2) * 0.2; fp[i * 3 + 2] = u.z + Math.cos(simT * u.sp * 0.8 + u.ph) * 0.4; fa[i] = kF * Math.max(0, Math.sin(simT * 1.3 + u.ph * 3)) ** 2; });
       const sp = shorePts.geometry.attributes.position.array, sa = shorePts.geometry.attributes.aA.array, kS = ss((night - 0.4) / 0.4) * (0.25 + 0.75 * (wave.wash || 0)); shore.forEach((u, i) => { sp[i * 3] = u.base.x; sp[i * 3 + 1] = u.base.y; sp[i * 3 + 2] = u.base.z; sa[i] = kS * (0.5 + 0.5 * Math.sin(simT * 3 + u.ph)); });
       for (const d of [flyPts, shorePts]) { d.geometry.attributes.position.needsUpdate = true; d.geometry.attributes.aA.needsUpdate = true; d.material.uniforms.uH.value = renderer.domElement.height * 0.5; } }
@@ -634,6 +639,7 @@ export function createScene(canvas, audio = null) {
     SX.shawl.visible = shawlK > 0.02; SX.shawl.scale.setScalar(0.85 + 0.15 * shawlK); SX.shawl.position.y = (1 - shawlK) * 0.12;
     const step = night > 0.4 ? 2 : night > 0.02 ? 1 : 0; if (step !== lastNightStep) { const prev = lastNightStep; lastNightStep = step; if (prev >= 0) onNight?.(step, night); else onNight?.(step, night, true); }
     onNightLevel?.(night);
+    { const dayOnly = night < 0.3; boat1.visible = boat2.visible = dayOnly; for (const g of gulls) g.visible = dayOnly; }   // 밤에는 배는 돌아가고 갈매기도 쉬러 감
     sun.color.copy(C0.sun).lerp(C0.sunD, v); sun.intensity = (1.35 - 0.25 * v) * (1 - 0.85 * night);
     fill.color.copy(C0.fill).lerp(C0.fillD, v).lerp(C0.night, night); fill.intensity = (1.3 - 0.45 * v) * (1 - 0.5 * night);
     hemi.color.copy(C0.sky).lerp(C0.skyD, v).lerp(C0.night, night); hemi.intensity = (0.9 - 0.2 * v) * (1 - 0.45 * night);
