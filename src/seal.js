@@ -235,16 +235,20 @@ export function createSeal({ shawlMap = null } = {}) {
     const bi = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.15, 4, 10), innerPink); bi.scale.set(1, 1, 0.3); bi.position.set(s * 0.085, 0.47, 0.006); bi.rotation.z = s * -0.22; bi.rotation.x = 0.12; earsBunny.add(bi);
   }
   earsBear.visible = earsBunny.visible = false;
+  // 크리스마스: 눈사람 친구 (하얀 몸 + 당근 코)
+  const carrot = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.13, 10), paintMat('#f08a3c', { grain: 10, rim: 0.3 })); carrot.rotation.x = -Math.PI / 2; carrot.position.set(0, 0.125, -0.3); carrot.visible = false; head.add(carrot);
   const KINDS = {
     seal: { name: '노란 물범', fur: '#f6db8c', cream: '#fbecc4' },
     bear: { name: '곰돌이', fur: '#c99670', cream: '#f3dcc0' },
     bunny: { name: '하얀 토끼', fur: '#fbf4ea', cream: '#ffffff' },
+    snowman: { name: '눈사람', fur: '#fdfcfa', cream: '#ffffff' },
   };
   let kind = 'seal';
   function setKind(k) {
     if (!KINDS[k]) k = 'seal'; kind = k; const K = KINDS[k];
     fur.color.set(K.fur); cream.color.set(K.cream);
     earsBear.visible = k === 'bear'; earsBunny.visible = k === 'bunny';
+    carrot.visible = k === 'snowman'; const nz = head.getObjectByName('nose'); if (nz) nz.visible = k !== 'snowman';
     return K.name;
   }
 

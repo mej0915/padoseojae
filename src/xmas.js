@@ -157,7 +157,7 @@ export function setEdition(xmas) {
 export function xmasFeatures() {
   if (!xmasOn()) return null;
   const q = new URLSearchParams(location.search).get('xmas');
-  const all = ['snow', 'snowman', 'lights', 'parasol', 'mat', 'beard'];
+  const all = ['snow', 'tree', 'lights', 'parasol', 'mat', 'beard'];
   if (!q || q === '1' || q === 'all' || q === 'on') return new Set(all);
   return new Set(q.split(','));
 }

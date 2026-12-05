@@ -260,6 +260,7 @@ export function createScene(canvas, audio = null) {
     if (xw('snow')) { snowDay = XM.createSnow(new THREE.Vector3(SPOT.x, 0, SPOT.z)); scene.add(snowDay); updaters.push(snowDay);
       snowNight = XM.createSnow(new THREE.Vector3(SPOT.x, 0, SPOT.z)); snowNight.material.depthTest = true; snowNight.material.opacity = 0; glowScene.add(snowNight); updaters.push(snowNight); }   // 밤엔 화면 마무리(어둡게) 뒤에 그려서 눈이 또렷하게
     if (xw('snowman')) put(XM.createSnowman(), -215, 935, -215, 935, 0.85, -0.25);
+    if (xw('tree')) { const tree = put(XM.createTree(), -235, 850, -235, 850, 0.85, 0.2); glowBulbs.push(...tree.userData.bulbs); }
     if (xw('lights')) { const pl = XM.createParasolLights(parasol); glowBulbs.push(...pl.userData.bulbs); }
     const gl = glowBulbs.map((b) => { const sp = mkGlow(0.22); sp.material.color.set(b.userData.col); sp.material.depthTest = true; return sp; });
     const tw = new THREE.Vector3();
