@@ -453,7 +453,7 @@ export function createScene(canvas, audio = null) {
     const yaw = Math.atan2(truck, base.d) * 0.18, zoom = 1 + 0.08 * k;
     const wide = W / H > 1 ? 1 : 0;
     const seatFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(base.fov) / 2) / zoom));
-    if (view === 'bird') { camT.pos.set(look.x * (wide ? 4.5 : 6.5), wide ? 13.5 : 15, 3.4 + look.y * 3.2); camT.pitch = -1.32; camT.fov = wide ? 52 : 64; }
+    if (view === 'bird') { camT.pos.set(look.x * BIRD_X[wide], wide ? 13.5 : 15, 3.4 + look.y * BIRD_Z); camT.pitch = -1.32; camT.fov = wide ? 52 : 64; }
     else if (view === 'focus') {   // 세로 휴대폰은 실제로 보이는 폭(Wa)이 좁아서 조금 더 물러나고, 가상 화면 중 보이는 부분의 가운데에 자리가 오게 옆으로 맞춘다
       const tall = Wa / H < 0.8, hh = tall ? 6.4 : wide ? 4.3 : 5.6, dz = tall ? 4.2 : wide ? 3.3 : 3.6; camT.fov = tall ? 52 : wide ? 44 : 54; camT.pitch = -0.93;
       const sliceX = W > Wa + 0.5 ? ((OX + Wa / 2) / W) * 2 - 1 : 0, shift = sliceX * Math.tan(THREE.MathUtils.degToRad(camT.fov) / 2) * (W / H) * Math.hypot(hh, dz + 0.4);
@@ -474,7 +474,7 @@ export function createScene(canvas, audio = null) {
   layout();
 
   // ----- 둘러보기: 끌어서 제한된 범위 안에서 이동 -----
-  let drag = null, tap = null;
+  let drag = null, tap = null; const BIRD_X = [6.5, 4.5], BIRD_Z = 4.0, dragA = new THREE.Vector3(), dragB = new THREE.Vector3();   // 둘러보기에서 옆으로/앞뒤로 움직일 수 있는 거리
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   canvas.addEventListener('pointerup', (e) => {
     if (!tap || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) return;
@@ -483,7 +483,7 @@ export function createScene(canvas, audio = null) {
     if (view === 'bird') {      // 누른 곳에서 가장 가까운 자리(내 자리, 다른 사람 자리)를 가까이 본다
       if (!ray.ray.intersectPlane(gPlane, gHit)) return; let best = null, bd = 2.6;
       for (const sp of spots) { const d = Math.hypot(gHit.x - sp.x, gHit.z - sp.z); if (d < bd) { bd = d; best = sp; } }
-      if (best) setView('focus', best); return;
+      if (best) setView(best.mine ? 'seat' : 'focus', best); return;   // 내 자리를 누르면 바로 내 자리로
     }
     if (view === 'seat') {      // 내 자리: 누른 곳에서 가장 가까운 물건 하나만 (반경 안에서, 반경 대비 거리가 가장 짧은 것)
       const t = seatTargetAt(mx, my); pick.onTap?.(mx, my, !!t); if (t) t.fire(); return;
@@ -535,9 +535,12 @@ export function createScene(canvas, audio = null) {
   canvas.addEventListener('pointerdown', (e) => { tap = { x: e.clientX, y: e.clientY }; if (view !== 'bird') return; drag = { x: e.clientX, y: e.clientY, tx: look.tx, ty: look.ty }; canvas.setPointerCapture?.(e.pointerId); });
   canvas.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    const span = Math.min(W, H) * 0.9;
-    look.tx = THREE.MathUtils.clamp(drag.tx - (e.clientX - drag.x) / span * 2, -1, 1);   // 화면을 오른쪽으로 끌면 풍경이 따라오도록(카메라는 왼쪽으로)
-    look.ty = THREE.MathUtils.clamp(drag.ty + (e.clientY - drag.y) / span * 2, -1, 1);
+    // 지도처럼: 손가락이 짚은 모래가 손가락을 그대로 따라온다. 카메라는 위에서 평행 이동만 하므로 두 화면 점이 가리키는 바닥 차이 = 옮길 거리
+    const r = canvas.getBoundingClientRect(), hit = (cx, cy, out) => { ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(gPlane, out); };
+    if (!hit(drag.x, drag.y, dragA) || !hit(e.clientX, e.clientY, dragB)) return;
+    const wide = W / H > 1 ? 1 : 0;
+    look.tx = THREE.MathUtils.clamp(drag.tx + (dragA.x - dragB.x) / BIRD_X[wide], -1, 1);
+    look.ty = THREE.MathUtils.clamp(drag.ty + (dragA.z - dragB.z) / BIRD_Z, -1, 1);
   });
   const endDrag = () => { drag = null; };
   canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
@@ -684,7 +687,7 @@ export function createScene(canvas, audio = null) {
     if (now - lastDraw < 1000 / Q.fps - 2) return;
     const w0 = performance.now();
     const dt = ctl.paused ? 0 : Math.min(0.1, (now - last) / 1000) * timescale; last = now; lastDraw = now; simT += dt;
-    look.x += (look.tx - look.x) * Math.min(1, dt / timescale * 4.5); look.y += (look.ty - look.y) * Math.min(1, dt / timescale * 4.5);
+    { const kf = Math.min(1, dt / timescale * (drag ? 14 : 4.5)); look.x += (look.tx - look.x) * kf; look.y += (look.ty - look.y) * kf; }   // 끄는 동안은 손가락에 바짝 붙어서
     look.k += ((look.on ? 1 : 0) - look.k) * Math.min(1, dt / timescale * 3.5);
     camDt = dt / timescale; applyCamera();
     wave = waves.at(simT);
