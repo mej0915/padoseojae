@@ -10,7 +10,8 @@ export function createShare({ S, tip, sfx }) {
   const $ = (id) => document.getElementById(id);
   const on = !!(SUPABASE.url && SUPABASE.anonKey);
   const base = SUPABASE.url.replace(/\/$/, '') + '/rest/v1';
-  const headers = { apikey: SUPABASE.anonKey, Authorization: `Bearer ${SUPABASE.anonKey}`, 'Content-Type': 'application/json' };
+  // 새 방식 키(sb_publishable_…)는 JWT가 아니라 apikey 머리말로만 보낸다. 옛 anon 키(eyJ…)는 Authorization에도 함께
+  const headers = { apikey: SUPABASE.anonKey, 'Content-Type': 'application/json', ...(SUPABASE.anonKey.startsWith('eyJ') ? { Authorization: `Bearer ${SUPABASE.anonKey}` } : {}) };
   let reported = new Set(); try { reported = new Set(JSON.parse(ls.get(REPORTED_KEY, '[]'))); } catch { /* */ }
   let latest = [];
 
