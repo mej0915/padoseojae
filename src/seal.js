@@ -78,9 +78,9 @@ function fleeceTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); return t;
 }
 /** 숄: spine 뼈 기준. 얼굴 쪽(-z)을 빼고 등·옆·어깨를 감쌈. 목에는 두툼하게 말린 깃, 가장자리는 도톰한 테 */
-function createShawl() {
+function createShawl(map = null) {
   const g = new THREE.Group(); g.name = 'shawl';
-  const mat = paintMat('#ffffff', { map: fleeceTexture(), grain: 30, grainAmt: 0.18, tint: '#a08ac8', rim: 0.35, side: THREE.DoubleSide });
+  const mat = paintMat('#ffffff', { map: map || fleeceTexture(), grain: 30, grainAmt: 0.18, tint: '#a08ac8', rim: 0.35, side: THREE.DoubleSide });
   const path = [[0.27, 0.225], [0.33, 0.175], [0.385, 0.09], [0.41, -0.02], [0.425, -0.14], [0.43, -0.26]];   // S11: 더 두툼하게 띄움
   const at = (v) => { const f = v * (path.length - 1), i = Math.min(path.length - 2, Math.floor(f)), t = f - i; return [path[i][0] + (path[i + 1][0] - path[i][0]) * t, path[i][1] + (path[i + 1][1] - path[i][1]) * t]; };
   const A = 2.0;   // 등 쪽(+z)에서 좌우로 2.0rad씩 → 앞쪽 약 70도가 열림
@@ -97,7 +97,7 @@ function createShawl() {
   return g;
 }
 
-export function createSeal() {
+export function createSeal({ shawlMap = null } = {}) {
   const group = new THREE.Group(); group.name = 'seal';
   const fur = paintMat(FUR, { grain: 6, grainAmt: 0.22, tint: '#c4a0b0', rim: 0.45, form: 1 });
   const cream = paintMat('#fbecc4', { grain: 9, grainAmt: 0.1, tint: '#c4a0b0', rim: 0.3, form: 0.6 });
@@ -217,7 +217,7 @@ export function createSeal() {
   const eyes = [head.getObjectByName('eyeL'), head.getObjectByName('eyeR')];
 
   // ----- S10 밤에 두르는 도톰한 털담요(숄): 어깨부터 등·옆을 감싸고 앞은 열려 팔과 책이 나옴 -----
-  const shawl = createShawl(); shawl.visible = false; spine.add(shawl);
+  const shawl = createShawl(shawlMap); shawl.visible = false; spine.add(shawl);
   // S11 가래떡 꼬치: 오른 지느러미에 쥐고 모닥불 쪽으로 내밂
   const skewer = new THREE.Group(); skewer.name = 'skewer';
   { const stick = part(new THREE.CylinderGeometry(0.008, 0.01, 0.62, 6), paintMat('#b98a5a'), 'stick'); stick.position.y = -0.26; skewer.add(stick);

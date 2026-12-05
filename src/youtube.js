@@ -14,6 +14,9 @@ export const YT_DEFAULT = { videos: [
   'nREb6TRDqwo',   // 밤에 듣는 잔잔한 재즈 (No Ads)
 ], list: 'PLX1dUi8qyxTg' };   // S13: 은정님 플레이리스트 "책 bgm" (공개, 13곡). 목록이 있으면 위 영상 목록 대신 이 목록을 재생
 
+/* 크리스마스 탭: 은정님 크리스마스 플레이리스트 ID를 여기에 (비어 있으면 탭을 눌러도 '준비 중' 안내). 주소 뒤 ?ytxmas=ID 로 미리 들어 볼 수 있음 */
+export const YT_XMAS = { list: '' };
+
 export function createYTMusic(fallback, box) {
   const q = new URLSearchParams(location.search);
   const videos = q.get('yt') ? q.get('yt').split(',') : YT_DEFAULT.videos, video = videos[0];
@@ -75,6 +78,15 @@ export function createYTMusic(fallback, box) {
     prev() { if (useYT()) { if (list || videos.length > 1) player.previousVideo(); else player.seekTo(Math.max(0, (player.getCurrentTime() || 0) - 30), true); } else fallback.prev(); },
     onChange(f) { listeners.add(f); }, get playing() { return (useYT() && playing) || fallback.playing; }, get title() { return useYT() && playing ? title : fallback.playing ? fallback.title : title; },
     get source() { return useYT() && !fallback.playing ? 'youtube' : 'built-in'; }, get single() { return !list && videos.length === 1; },
+    /** 플레이리스트 고르기: 'book'(책 bgm) | 'xmas'(크리스마스). 크리스마스 목록이 아직 없으면 false */
+    setList(kind) {
+      const id = kind === 'xmas' ? (q.get('ytxmas') || YT_XMAS.list) : (q.get('ytlist') || YT_DEFAULT.list);
+      if (kind === 'xmas' && !id) return false;
+      api.listKind = kind; list = id; errs = 0;
+      if (useYT() && list) { try { const o = { list, listType: 'playlist' }; if (wantPlay) player.loadPlaylist(o); else player.cuePlaylist(o); player.setLoop(true); } catch { /* */ } }
+      return true;
+    },
+    listKind: 'book',
   };
   /* S12: 유튜브 플레이어는 무거워서 장면이 다 뜨고 한숨 돌린 뒤 조용히 불러온다 */
   setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 1)))(load, { timeout: 4000 }), 20000);   /* 처음 몇 초는 해변이 부드럽게 뜨도록 20초 뒤로 미룸 (음악 단추를 누르면 그때 바로 불러옴) */

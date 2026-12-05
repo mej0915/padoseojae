@@ -4,6 +4,7 @@ import { createScene, QUALITY } from './scene.js';
 import { createAudio } from './audio.js';
 import { createMusic } from './music.js';
 import { createYTMusic } from './youtube.js';
+import { xmasSeason, setEdition } from './xmas.js';
 import { createSfx } from './sfx.js';
 import { createJournal } from './journal.js';
 import { createNoteUI, renderMarked } from './noteui.js';
@@ -68,7 +69,10 @@ S.onCue = (name) => {
 };
 
 // ----- 꾸미기: 모자, 담요, 안경, 헤드셋 -----
-const ITEMS = ['cap', 'blanket', 'headset', 'glasses'];
+const ITEMS = ['cap', 'blanket', 'headset', 'glasses', 'beard'];
+// 크리스마스 에디션: 산타 수염 단추, 기존 버전 ↔ 크리스마스 버전 단추
+if (S.xmas) { $('act-beard').hidden = false; document.querySelectorAll('[data-item="beard"]').forEach((b) => { b.hidden = false; }); }
+if (S.xmas || xmasSeason()) { const e = $('act-edition'); e.hidden = false; e.querySelector('i').textContent = S.xmas ? '🏖️' : '🎄'; e.querySelector('span').textContent = S.xmas ? '기존 버전으로' : '크리스마스 버전으로'; e.addEventListener('click', () => setEdition(!S.xmas)); }
 function syncItems() {
   for (const id of ITEMS) { $('act-' + id).setAttribute('aria-pressed', String(S.worn[id])); document.querySelectorAll(`[data-item="${id}"]`).forEach((b) => b.setAttribute('aria-pressed', String(S.worn[id]))); }
 }
@@ -92,6 +96,9 @@ function musicBg() { return wavesWithMusic ? 0.35 : 0; }
 const syncWave = () => { $('np-wave').setAttribute('aria-pressed', String(wavesWithMusic)); $('np-wave').title = wavesWithMusic ? '파도 소리 켜짐 (누르면 끔)' : '파도 소리 꺼짐 (누르면 켬)'; };
 syncWave();
 $('np-wave').addEventListener('click', () => { wavesWithMusic = !wavesWithMusic; try { localStorage.setItem(WAVE_KEY, wavesWithMusic ? '1' : '0'); } catch { /* */ } syncWave(); if (music.playing) audio.setBgScale(musicBg()); sfx.click(); tip(wavesWithMusic ? '음악과 함께 파도 소리도 들려요' : '음악만 들려요 (파도 소리 끔)'); });
+const syncList = () => { $('np-list-book').setAttribute('aria-pressed', String(music.listKind !== 'xmas')); $('np-list-xmas').setAttribute('aria-pressed', String(music.listKind === 'xmas')); };
+$('np-list-book').addEventListener('click', () => { music.setList('book'); syncList(); sfx.click(); tip('📚 책 bgm을 들려줄게요'); });
+$('np-list-xmas').addEventListener('click', () => { sfx.click(); if (music.setList('xmas')) { syncList(); tip('🎄 크리스마스 노래만 들려줄게요'); } else tip('🎄 크리스마스 플레이리스트는 곧 준비돼요'); });
 $('np-prev').addEventListener('click', () => music.prev()); $('np-next').addEventListener('click', () => music.next());
 syncItems();
 

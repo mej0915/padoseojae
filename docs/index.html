@@ -19,8 +19,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <!-- 글꼴은 화면을 막지 않고 뒤에서 불러온다 (처음 뜨는 속도) -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Gowun+Batang:wght@400;700&family=Nanum+Pen+Script&display=swap" media="print" onload="this.media='all'" />
-  <script type="module" crossorigin src="./assets/index-VaKfTzyc.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-h2qjoZmZ.css">
+  <script type="module" crossorigin src="./assets/index-ainhW0GS.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DU368d-Z.css">
 </head>
 <body>
   <main id="app">
@@ -59,9 +59,11 @@
       <button type="button" id="act-cap" aria-pressed="true"><i>🧢</i>모자</button>
       <button type="button" id="act-glasses" aria-pressed="false"><i>👓</i>안경</button>
       <button type="button" id="act-blanket" aria-pressed="false"><i>🧣</i>목도리</button>
+      <button type="button" id="act-beard" aria-pressed="false" hidden><i>🎅</i>산타 수염</button>
       <button type="button" id="act-headset" aria-pressed="false"><i>🎧</i>음악 듣기</button>
       <button type="button" id="act-kind"><i>🐾</i><span>노란 물범</span></button>
       <button type="button" id="act-mirror"><i>🪞</i>거울 보기</button>
+      <button type="button" id="act-edition" hidden><i>🏖️</i><span>기존 버전으로</span></button>
     </div>
     <div class="np" id="np" hidden>
       <span class="np-note" aria-hidden="true">♪</span>
@@ -69,6 +71,7 @@
       <button type="button" id="np-prev" aria-label="이전 곡">⏮</button>
       <button type="button" id="np-play" aria-label="일시정지">⏸</button>
       <button type="button" id="np-next" aria-label="다음 곡">⏭</button>
+      <span class="np-lists" role="group" aria-label="플레이리스트"><button type="button" id="np-list-book" aria-pressed="true" title="책 bgm">📚</button><button type="button" id="np-list-xmas" aria-pressed="false" title="크리스마스 노래">🎄</button></span>
       <button type="button" id="np-wave" aria-pressed="true" aria-label="음악 들을 때 파도 소리 켜기/끄기" title="음악 들을 때 파도 소리">🌊</button>
     </div>
 
@@ -217,6 +220,7 @@
           <button type="button" data-item="glasses">안경</button>
           <button type="button" data-item="headset">헤드셋</button>
           <button type="button" data-item="blanket">목도리</button>
+          <button type="button" data-item="beard" hidden>수염</button>
           <button type="button" id="mirror-close" class="main">거울 내려놓기</button>
         </div>
       </div>

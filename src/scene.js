@@ -8,6 +8,7 @@ import { createMotionPlayer } from './motions.js';
 import * as PR from './props.js';
 import { createCap, createHeadset } from './chibi.js';
 import { createSeasonHat, createScarf } from './hats.js';
+import * as XM from './xmas.js';
 import { textToCanvas, FONTS, sandMask } from './sandtext.js';
 import { createBoat, createIsland, createGull, createCrab, createMotes } from './life.js';
 
@@ -26,7 +27,7 @@ export function pickQuality() {
 }
 
 const FINISH_FRAG = /* glsl */`
-uniform sampler2D tScene; uniform vec2 uRes, uSun; uniform float uDpr, uPaper, uDof, uFocus, uDusk, uHor, uSkyK, uNight, uSink, uTime, uSunR; uniform vec3 uLamp0, uLamp1, uLamp2; uniform vec2 uSunD; uniform float uOX, uMoonX;
+uniform sampler2D tScene; uniform vec2 uRes, uSun; uniform float uDpr, uPaper, uDof, uFocus, uDusk, uHor, uSkyK, uNight, uSink, uTime, uSunR; uniform vec3 uLamp0, uLamp1, uLamp2; uniform vec2 uSunD; uniform float uOX, uMoonX, uXDark;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 ${NOISE}
 void main(){
@@ -103,6 +104,7 @@ void main(){
     float keep = clamp(p0 * 1.1 + p1 * 0.5 + p2 * 1.1 + exp(-pow(length((uv - uLamp0.xy) * asp) / max(uLamp0.z * 2.4, 1e-3), 2.0)) * 0.85, 0.0, 1.0);
     o.rgb *= 1.0 - uNight * 0.6 * (1.0 - keep);
     o.rgb = mix(o.rgb, o.rgb * vec3(0.82, 0.86, 1.08), uNight * (1.0 - keep) * 0.6);
+    o.rgb *= 1.0 - uXDark * uNight * (1.0 - keep * 0.7);   /* 크리스마스: 밤을 더 어둡게 (눈이 잘 보이게) */
     float skyN = step(uHor + 0.006, uv.y);
     vec2 cellP = (px + vec2(uOX, 0.0)) / 22.0, cell = floor(cellP), f = fract(cellP);
     float hs = h21(cell), on = step(0.66, h21(cell + 9.1));
@@ -175,20 +177,22 @@ export function createScene(canvas, audio = null) {
   // ----- 캐릭터: 물범 하나. 돗자리에 비스듬히 앉아 얼굴이 3/4쯤 보이게 -----
   const SPOT = new THREE.Vector3(CHAIR_POS.x + 0.05, 0, CHAIR_POS.z + 0.1);
   const SEAL_YAW = -2.25;
-  const myMat = PR.createMat(true); myMat.scale.setScalar(1.12); myMat.position.set(SPOT.x + 0.08, 0, SPOT.z + 0.08); myMat.rotation.y = 0.1; scene.add(myMat);
+  const XF = XM.xmasFeatures(), XON = !!XF, xw = (k) => !!XF && XF.has(k);
+  const myMat = xw('mat') ? XM.createFurMat() : PR.createMat(true); myMat.scale.setScalar(1.12); myMat.position.set(SPOT.x + 0.08, 0, SPOT.z + 0.08); myMat.rotation.y = 0.1; scene.add(myMat);
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.1), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false }));
   blob.rotation.x = -Math.PI / 2; blob.position.set(SPOT.x, 0.03, SPOT.z + 0.05); scene.add(blob);
-  const seal = createSeal(); scene.add(seal.group);
+  const seal = createSeal(XON ? { shawlMap: XM.xmasFleeceTexture() } : {}); scene.add(seal.group);
   let onCue = null;
   const motion = createMotionPlayer(seal.group, { onCue: (n, m) => onCue?.(n, m) });
   seal.group.rotation.order = 'YXZ'; seal.group.position.set(SPOT.x, 0.03, SPOT.z); seal.group.rotation.set(0, SEAL_YAW, 0);
-  const sealCap = createSeasonHat(); seal.bones.head.add(sealCap);   // S8: 머리 모양을 따라 쓰는 모자 (겨울엔 비니)
+  const sealCap = XON ? XM.createSantaHat() : createSeasonHat(); seal.bones.head.add(sealCap);   // S8: 머리 모양을 따라 쓰는 모자 (겨울엔 비니)
   // S9 강아지 친구 몽글이: 물범 오른쪽 돗자리 위
   const sealSet = createHeadset(0.265); sealSet.position.set(0, 0.13, 0); sealSet.visible = false; seal.bones.head.add(sealSet);
   const SX = seal.extras;
-  const sealScarf = createScarf(); sealScarf.visible = false; seal.bones.spine.add(sealScarf);   // S9: 담요 대신 목도리
-  const worn = { cap: true, blanket: false, headset: false, glasses: false };
-  const applyWorn = () => { sealCap.visible = worn.cap; sealSet.visible = worn.headset; SX.blanket.visible = false; sealScarf.visible = worn.blanket; SX.glasses.visible = worn.glasses; };
+  const sealScarf = createScarf(XON); sealScarf.visible = false; seal.bones.spine.add(sealScarf);   // S9: 담요 대신 목도리
+  const sealBeard = XM.createSantaBeard(); seal.bones.head.add(sealBeard);   // 크리스마스: 산타 수염 (꾸미기에서 떼기)
+  const worn = { cap: true, blanket: false, headset: false, glasses: false, beard: xw('beard') };
+  const applyWorn = () => { sealCap.visible = worn.cap; sealSet.visible = worn.headset; SX.blanket.visible = false; sealScarf.visible = worn.blanket; SX.glasses.visible = worn.glasses; sealBeard.visible = worn.beard; };
   applyWorn();
   let blinkT = 2.2;
   const sealChar = { group: seal.group, head: seal.bones.head, front: -1,
@@ -209,7 +213,7 @@ export function createScene(canvas, audio = null) {
     if (rot !== null) o.rotation.y = rot;
     scene.add(o); items.push({ o, dxL, syL, dxP, syP, sP, s0: o.scale.x, y0: o.position.y }); if (o.userData.update) updaters.push(o); return o;
   };
-  const parasol = PR.createParasol(); parasol.scale.setScalar(0.86); scene.add(parasol);
+  const parasol = xw('parasol') ? PR.createParasol('#d8463f', '#fbf4ea', '#3f8a63') : PR.createParasol(); parasol.scale.setScalar(0.86); scene.add(parasol);
   // S10 밤: 파라솔 방울 불빛 + 랜턴
   const tips = []; parasol.traverse((o) => { if (o.userData.tip) tips.push(o); });
   const lantern = PR.createLantern(); lantern.position.set(SPOT.x + 0.5, 0.03, SPOT.z + 0.22); lantern.scale.setScalar(1.25); scene.add(lantern); updaters.push(lantern);
@@ -249,6 +253,20 @@ export function createScene(canvas, audio = null) {
   const crab2 = put(createCrab('#f2a06a', 3.5, 2.3), 300, 860, -60, 850, 0.42); crab2.visible = false;   // S11: 다섯 번 누르면 나타나는 친구 꽃게
   const bottle = put(PR.createBottle(), -260, 792, -120, 786, 1.1, 0.5); bottle.visible = false; bottle.userData.y0 = 0;
   const notebook = put(PR.createNotebook(), -110, 945, -40, 952, 1.5, 0.35);   // 누군가 두고 간 노트: 누르면 책 속 구절
+  // 크리스마스 에디션: 눈, 눈사람, 파라솔 꼬마전구
+  let snowDay = null, snowNight = null;
+  if (XON) {
+    const glowBulbs = [];
+    if (xw('snow')) { snowDay = XM.createSnow(new THREE.Vector3(SPOT.x, 0, SPOT.z)); scene.add(snowDay); updaters.push(snowDay);
+      snowNight = XM.createSnow(new THREE.Vector3(SPOT.x, 0, SPOT.z)); snowNight.material.depthTest = true; snowNight.material.opacity = 0; glowScene.add(snowNight); updaters.push(snowNight); }   // 밤엔 화면 마무리(어둡게) 뒤에 그려서 눈이 또렷하게
+    if (xw('snowman')) put(XM.createSnowman(), -215, 935, -215, 935, 0.85, -0.25);
+    if (xw('lights')) { const pl = XM.createParasolLights(parasol); glowBulbs.push(...pl.userData.bulbs); }
+    const gl = glowBulbs.map((b) => { const sp = mkGlow(0.22); sp.material.color.set(b.userData.col); sp.material.depthTest = true; return sp; });
+    const tw = new THREE.Vector3();
+    updaters.push({ userData: { update: (t) => { const nk = dusk.night;
+      if (snowDay) { snowDay.material.opacity = 0.95 * (1 - nk); snowDay.visible = nk < 0.98; snowNight.material.opacity = 0.9 * nk; }
+      glowBulbs.forEach((b, i) => { const f = 0.7 + 0.3 * Math.sin(t * 2.1 + i * 1.7); b.material.emissive?.set(b.userData.col).multiplyScalar(0.25 + 0.75 * nk * f); b.getWorldPosition(tw); gl[i].position.copy(tw); gl[i].material.opacity = nk * f; }); } } });
+  }
   // 조개 반짝임: 누를 수 있다는 표시
   const sparkTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.translate(32, 32);
     const g = x.createRadialGradient(0, 0, 0, 0, 0, 30); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,246,214,0.55)'); g.addColorStop(1, 'rgba(255,230,180,0)'); x.fillStyle = g; x.fillRect(-32, -32, 64, 64);
@@ -316,7 +334,7 @@ export function createScene(canvas, audio = null) {
   // ----- 마무리 패스 -----
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: halfOK ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: Q.msaa });
   if (!halfOK) rt.texture.colorSpace = THREE.SRGBColorSpace;
-  const finishU = { uOX: { value: 0 }, uMoonX: { value: 0.2 }, tScene: { value: rt.texture }, uRes: { value: new THREE.Vector2() }, uDpr: { value: 1 }, uPaper: { value: Q.finish ? 1 : 0 }, uSun: { value: new THREE.Vector2(0.7, 0.75) }, uDof: { value: 1 }, uFocus: { value: 0.35 }, uDusk: { value: 0 }, uHor: { value: 0.6 }, uSkyK: { value: 1 }, uNight: { value: 0 }, uSink: { value: 0 }, uTime: { value: 0 }, uSunR: { value: 0.04 }, uLamp0: { value: new THREE.Vector3() }, uLamp1: { value: new THREE.Vector3() }, uSunD: { value: new THREE.Vector2(0.65, 0.7) }, uLamp2: { value: new THREE.Vector3() } };
+  const finishU = { uOX: { value: 0 }, uMoonX: { value: 0.2 }, tScene: { value: rt.texture }, uRes: { value: new THREE.Vector2() }, uDpr: { value: 1 }, uPaper: { value: Q.finish ? 1 : 0 }, uSun: { value: new THREE.Vector2(0.7, 0.75) }, uDof: { value: 1 }, uFocus: { value: 0.35 }, uDusk: { value: 0 }, uHor: { value: 0.6 }, uSkyK: { value: 1 }, uNight: { value: 0 }, uSink: { value: 0 }, uTime: { value: 0 }, uSunR: { value: 0.04 }, uLamp0: { value: new THREE.Vector3() }, uLamp1: { value: new THREE.Vector3() }, uSunD: { value: new THREE.Vector2(0.65, 0.7) }, uLamp2: { value: new THREE.Vector3() }, uXDark: { value: XON ? 0.5 : 0 } };
   const finishScene = new THREE.Scene();
   const finish = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: finishU, depthTest: false, depthWrite: false, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: FINISH_FRAG,
@@ -666,7 +684,7 @@ export function createScene(canvas, audio = null) {
     showNotebook: (on) => { notebook.visible = on; }, get notebook() { return notebook; }, otherShells,
     setCastleLevel: (n, o) => castle.userData.setLevel(n, o), addCrabFriend: () => { crab2.visible = true; },
     Q, qName, renderer, camera, refCam, beach, look, setLook, stampTest, groundFromStage, screenOf, stageOf,
-    objects: { crab, shells, pebbles, parasol, seal }, motion,
+    objects: { crab, shells, pebbles, parasol, seal }, xmas: XON, motion,
     get layoutInfo() { return L; }, get wave() { return wave; }, get simT() { return simT; },
     stats: () => ({ fps, workMs, calls: info.calls, triangles: info.triangles, firstFrameMs: firstFrame, quality: qName, pixelRatio: renderer.getPixelRatio(), size: [W, H], halfFloat: halfOK, map: beach.mapSize, fpsCap: Q.fps }),
   };

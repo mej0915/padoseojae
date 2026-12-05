@@ -95,10 +95,10 @@ export function isWinter(date = new Date()) {
 export function createSeasonHat() { return isWinter() ? createBeanie() : createSunHat(); }
 
 /** S9 목도리: 목에 두 번 감고, 한쪽 끝이 어깨 앞으로 늘어지며 끝에 술이 달림 (물범 spine 뼈 기준) */
-export function createScarf() {
+export function createScarf(xmas = false) {
   const g = new THREE.Group(); g.name = 'scarf';
-  const base = knit('#d96a5c', 'rgba(110,30,30,.35)', 'rgba(255,200,180,.25)');   // S9: 비니와 같은 빨간 니트 + 흰 줄 두 개
-  const stripes = tex((x, w, h) => { x.drawImage(base.image, 0, 0, w, h); x.fillStyle = 'rgba(246,236,220,.95)'; x.fillRect(0, h * 0.2, w, h * 0.09); x.fillRect(0, h * 0.7, w, h * 0.09); }, 256, 256, [6, 1]);
+  const base = xmas ? knit('#3f8a63', 'rgba(20,60,40,.35)', 'rgba(200,255,220,.2)') : knit('#d96a5c', 'rgba(110,30,30,.35)', 'rgba(255,200,180,.25)');   // 크리스마스: 초록 니트 / S9: 비니와 같은 빨간 니트 + 흰 줄 두 개
+  const stripes = tex((x, w, h) => { x.drawImage(base.image, 0, 0, w, h); x.fillStyle = 'rgba(246,236,220,.95)'; x.fillRect(0, h * 0.2, w, h * 0.09); x.fillRect(0, h * 0.7, w, h * 0.09); if (xmas) { x.fillStyle = '#d8463f'; x.fillRect(0, h * 0.42, w, h * 0.12); } }, 256, 256, [6, 1]);
   const mat = paintMat('#ffffff', { map: stripes, grain: 12, tint: '#9a86c4', rim: 0.25, side: THREE.DoubleSide });
   const wrap = (y, r, tube, tilt) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 12, 40), mat); m.rotation.x = Math.PI / 2 + tilt; m.position.y = y; m.scale.set(1, 1, 1); m.castShadow = true; addOutline(m, LINE, 0.006, 14); g.add(m); return m; };
   wrap(0.12, 0.3, 0.05, 0.08); wrap(0.185, 0.285, 0.045, -0.06);

@@ -81,7 +81,7 @@ button[hidden], .tip[hidden] { display: none; }
   .toast { font-size: 14.5px; white-space: normal; width: max-content; max-width: calc(100vw - 32px); text-align: center; }
   .timer { top: calc(max(10px, env(safe-area-inset-top)) + 54px); }
   .np { top: calc(max(10px, env(safe-area-inset-top)) + 106px) !important; z-index: 3; }
-  .np-text small { display: none; } .np { gap: 5px; padding: 5px 6px 5px 10px; } .np button { min-width: 34px; padding: 0 5px; }
+  .np-text small { display: none; } .np { gap: 5px; padding: 5px 6px 5px 10px; } .np button { min-width: 34px; padding: 0 5px; } .np-note { display: none; } .np-lists button { min-width: 30px !important; padding: 0 3px !important; } .np-text b { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 @media (max-height: 430px) { .rail { transform: translateY(-50%); gap: 4px; } .rail button { min-height: 48px; width: 50px; } .pane button { min-height: 36px; } }
 
@@ -169,3 +169,8 @@ button[hidden], .tip[hidden] { display: none; }
 .tap-ring { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2px solid rgba(255, 250, 235, .7); pointer-events: none; z-index: 3; animation: tapring .6s ease-out forwards; }
 .tap-ring.hit { border-color: rgba(255, 255, 255, .95); box-shadow: 0 0 10px rgba(255, 240, 200, .8); }
 @keyframes tapring { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+
+/* 크리스마스: 플레이리스트 고르기 */
+.np-lists { display: inline-flex; gap: 2px; padding: 2px; border-radius: 14px; background: rgba(120, 90, 70, .1); }
+.np-lists button { min-width: 32px; padding: 0 6px; background: transparent; }
+.np-lists button[aria-pressed="true"] { background: #ffe3d6; box-shadow: inset 0 0 0 1.5px #e07a5f; }

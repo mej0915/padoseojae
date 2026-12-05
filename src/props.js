@@ -12,14 +12,14 @@ const mesh = (geo, color, o = {}, line = 0.006) => {
 let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
 /** 큰 줄무늬 파라솔 */
-export function createParasol(c1 = '#ee8f78', c2 = '#fbeeda') {
+export function createParasol(c1 = '#ee8f78', c2 = '#fbeeda', c3 = null) {
   const g = new THREE.Group(); g.name = 'parasol';
   const pole = mesh(new THREE.CylinderGeometry(0.022, 0.026, 2.35, 10), '#e9dcc6', { grain: 20 }); pole.position.y = 1.17; g.add(pole);
   const top = new THREE.Group(); top.position.y = 2.2; g.add(top);
   const N = 10, R = 1.32, Hh = 0.46;
   for (let i = 0; i < N; i++) {
     const seg = new THREE.Mesh(new THREE.ConeGeometry(R, Hh, 5, 1, true, (i / N) * Math.PI * 2, (Math.PI * 2) / N),
-      paintMat(i % 2 ? c2 : c1, { grain: 6, grainAmt: 0.14, side: THREE.DoubleSide, tint: '#a08ac8', rim: 0.2 }));
+      paintMat(i % 2 ? c2 : (c3 && i % 4 === 2 ? c3 : c1), { grain: 6, grainAmt: 0.14, side: THREE.DoubleSide, tint: '#a08ac8', rim: 0.2 }));
     seg.castShadow = true; top.add(seg);
     // 가장자리 술 장식
     const tip = mesh(new THREE.SphereGeometry(0.035, 8, 6), i % 2 ? c1 : c2, {}, 0);
