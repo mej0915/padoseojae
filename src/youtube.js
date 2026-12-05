@@ -82,6 +82,7 @@ export function createYTMusic(fallback, box) {
     setList(kind) {
       const id = kind === 'xmas' ? (q.get('ytxmas') || YT_XMAS.list) : (q.get('ytlist') || YT_DEFAULT.list);
       if (kind === 'xmas' && !id) return false;
+      if (kind === api.listKind && list === id) return true;   // 이미 그 목록이면 그대로
       api.listKind = kind; list = id; errs = 0;
       if (useYT() && list) {
         /* 유튜브 플레이어가 첫 번째 목록 바꾸기 요청을 가끔 무시해서 두 번 눌러야 바뀌던 문제: 바뀌었는지 확인하고 안 바뀌었으면 한 번 더 요청 */
