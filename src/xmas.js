@@ -223,17 +223,22 @@ export function xmasFleeceTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 1); return t;
 }
 
-/** 크리스마스: 헤드셋 대신 털 귀마개 (빨간 띠 + 복슬복슬 흰 털뭉치). createHeadset 과 같은 자리·크기 */
+/** 크리스마스: 헤드셋 대신 귀마개 (초록 동그란 귀덮개 + 산타모자 단 같은 흰 털 테두리, 빨간 띠). createHeadset 과 같은 자리·크기 */
 export function createEarmuffs(r = 0.285) {
   const g = new THREE.Group(); g.name = 'earmuffs';
   const band = mesh(new THREE.TorusGeometry(r + 0.03, 0.018, 8, 28, Math.PI), '#d8463f', {}, 0.004); g.add(band);
-  const fluff = paintMat('#fbf6ee', { grain: 40, grainAmt: 0.25, tint: '#b8a8d8', rim: 0.45 });
-  const r2 = rng(17);
+  const fluff = paintMat('#fbf4ea', { grain: 40, grainAmt: 0.3, tint: '#9a86c4', rim: 0.3 });
+  const r2 = rng(17), R = r * 0.36;
   for (const s of [-1, 1]) {
-    const pg = new THREE.IcosahedronGeometry(r * 0.4, 3), pp = pg.attributes.position;
-    for (let i = 0; i < pp.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(pp, i); v.multiplyScalar(1 + (r2() - 0.5) * 0.16); pp.setXYZ(i, v.x, v.y, v.z); }
-    pg.computeVertexNormals();
-    const puff = new THREE.Mesh(pg, fluff); puff.scale.set(0.7, 1, 1); puff.position.set(s * (r + 0.035), -0.01, 0); puff.castShadow = true; addOutline(puff, LINE, 0.005, 12); g.add(puff);
+    const cup = new THREE.Group(); cup.position.set(s * (r + 0.03), -0.01, 0); cup.rotation.y = s * Math.PI / 2; g.add(cup);
+    // 초록 귀덮개: 바깥으로 볼록한 동그란 쿠션
+    const dome = mesh(new THREE.SphereGeometry(R, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), '#3f8a63', { grain: 12, rim: 0.4 }, 0.005);
+    dome.rotation.x = Math.PI / 2; dome.scale.set(1, 0.55, 1); cup.add(dome);
+    // 흰 털 테두리 (모자 단과 같은 울퉁불퉁한 고리)
+    const tg = new THREE.TorusGeometry(R, 0.03, 10, 36), tp = tg.attributes.position;
+    for (let i = 0; i < tp.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(tp, i); v.multiplyScalar(1 + (r2() - 0.5) * 0.05); tp.setXYZ(i, v.x, v.y, v.z); }
+    tg.computeVertexNormals();
+    const rim = new THREE.Mesh(tg, fluff); rim.castShadow = true; addOutline(rim, LINE, 0.004, 12); cup.add(rim);
   }
   return g;
 }
