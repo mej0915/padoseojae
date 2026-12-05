@@ -35,7 +35,7 @@ export function createShare({ S, tip, sfx }) {
     const me = ls.get(NICK_KEY).trim(), people = new Map();
     for (const n of latest) {
       const nick = (n.nickname || '').trim(); if (!nick || nick === me) continue;
-      if (!people.has(nick)) { if (people.size >= 6) continue; people.set(nick, { nick, shell: null, sand: null }); }
+      if (!people.has(nick)) { if (people.size >= 5) continue; people.set(nick, { nick, shell: null, sand: null }); }
       const pp = people.get(nick);
       if (n.kind === 'shell' && !pp.shell) pp.shell = { id: n.id, title: n.title, text: n.body };
       if (n.kind === 'sand' && !pp.sand) { const spec = decodeSand(n.body); if (spec) { pp.sand = spec; pp.sandId = n.id; } }

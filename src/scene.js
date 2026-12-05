@@ -27,7 +27,7 @@ export function pickQuality() {
 }
 
 const FINISH_FRAG = /* glsl */`
-uniform sampler2D tScene; uniform vec2 uRes, uSun; uniform float uDpr, uPaper, uDof, uFocus, uDusk, uHor, uSkyK, uNight, uSink, uTime, uSunR; uniform vec3 uLamp0, uLamp1, uLamp2; uniform vec2 uSunD; uniform float uOX, uMoonX, uXDark;
+uniform sampler2D tScene; uniform vec2 uRes, uSun; uniform float uDpr, uPaper, uDof, uFocus, uDusk, uHor, uSkyK, uNight, uSink, uTime, uSunR; uniform vec3 uLamp0, uLamp1, uLamp2, uLamp3; uniform vec2 uSunD; uniform float uOX, uMoonX, uXDark;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 ${NOISE}
 void main(){
@@ -98,12 +98,13 @@ void main(){
     o.rgb = mix(o.rgb, nightC, uNight * 0.92);
     vec2 asp = vec2(uRes.x / uRes.y, 1.0);
     float p2 = uLamp2.z > 0.001 ? exp(-pow(length((uv - uLamp2.xy) * asp) / uLamp2.z, 2.0)) : 0.0;
+    float p3 = uLamp3.z > 0.001 ? exp(-pow(length((uv - uLamp3.xy) * asp) / uLamp3.z, 2.0)) : 0.0;   /* 둘러보기: 다른 사람 자리에 켠 랜턴 */
     float p0 = exp(-pow(length((uv - uLamp0.xy) * asp) / max(uLamp0.z, 1e-3), 2.0)), p1 = exp(-pow(length((uv - uLamp1.xy) * asp) / max(uLamp1.z, 1e-3), 2.0));
-    o.rgb = mix(o.rgb, day * vec3(1.05, 0.78, 0.52), clamp(p0 * 0.5 + p1 * 0.34 + p2 * 0.66, 0.0, 1.0) * uNight);
+    o.rgb = mix(o.rgb, day * vec3(1.05, 0.78, 0.52), clamp(p0 * 0.5 + p1 * 0.34 + p2 * 0.66 + p3 * 0.55, 0.0, 1.0) * uNight);
     /* S12: 밤에는 불빛(랜턴·모닥불·물범 둘레)에서 먼 바다와 하늘을 더 어둡게 */
     /* 밝은 둘레는 좁게, 어둠은 바깥에서 안쪽으로 부드럽게 (가우스 대신 완만한 꼬리로 그라데이션) */
     float halo = 1.0 / (1.0 + pow(length((uv - uLamp0.xy) * asp) / max(uLamp0.z * 1.0, 1e-3), 2.6));
-    float keep = clamp(p0 * 1.0 + p1 * 0.35 + p2 * 1.0 + halo * 0.7, 0.0, 1.0);
+    float keep = clamp(p0 * 1.0 + p1 * 0.35 + p2 * 1.0 + p3 * 1.0 + halo * 0.7, 0.0, 1.0);
     o.rgb *= 1.0 - uNight * 0.8 * (1.0 - keep);
     o.rgb = mix(o.rgb, o.rgb * vec3(0.82, 0.86, 1.08), uNight * (1.0 - keep) * 0.6);
     o.rgb *= 1.0 - uXDark * uNight * (1.0 - keep * 0.7);   /* 크리스마스: 밤을 더 어둡게 (눈이 잘 보이게) */
@@ -320,7 +321,7 @@ export function createScene(canvas, audio = null) {
   // 다른 사람 자리: 자리마다 이름표·조개·모래글씨를 기억해 두고, 실제 사람이 남긴 글이 오면 바꿔 끼운다 (setPeople)
   const seats = [];
   const SAND_AT = [[0.35, 1.5], [-0.4, 1.3], [0.35, 1.45], [0.35, 1.45], [0.1, 1.5], [0.35, 1.45]];   // 자리마다 모래글씨 놓을 곳 (옆 자리와 안 겹치게)
-  [[-5.4, 1.2, '#6fa8c9', 0.3, '소미 · 읽는 중'], [4.9, 0.4, '#f2c14e', -0.4, '바다곰 · 읽는 중'], [-2.9, 4.0, '#b98ad0', 0.8, null], [3.2, 3.6, '#7cc4a0', -0.2, '달빛 · 쉬는 중'], [8.2, 2.6, '#ee8f78', 0.5, null], [-8.4, 3.4, '#f0a8b8', -0.6, null]].forEach(([x, z, col, ry, name], i) => {
+  [[-5.4, 1.2, '#6fa8c9', 0.3, '소미 · 읽는 중'], [4.9, 0.4, '#f2c14e', -0.4, '바다곰 · 읽는 중'], [-2.9, 4.0, '#b98ad0', 0.8, null], [3.2, 3.6, '#7cc4a0', -0.2, '달빛 · 쉬는 중'], [8.2, 2.6, '#ee8f78', 0.5, null]].forEach(([x, z, col, ry, name], i) => {
     const p = addOther(PR.createParasol(col, '#fbeeda'), x, z, ry, 0.86); p.rotation.z = 0.08 * (i % 2 ? 1 : -1);
     addOther(PR.createMat(), x + 0.9, z + 0.6, ry + 0.4, 0.9);
     const osh = addOther(i % 2 ? PR.createConch() : PR.createShell(shellCols[i % 6]), x - 0.5, z + 1.0, i, 1.0);
@@ -330,6 +331,14 @@ export function createScene(canvas, audio = null) {
     const label = addLabel(name || '', x, z - 1.5, 0.6); label.visible = !!name;
     seats.push({ x, z, ry, name, entry, label, sample: { ...entry }, sand: null, at: SAND_AT[i] });
   });
+  // 밤: 다른 사람 자리마다 꺼져 가는 모닥불 잔불(은은한 빛). 그 자리를 가까이 보면 랜턴 하나가 켜져 조개와 모래글씨를 비춘다
+  const emberTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,170,90,1)'); g.addColorStop(0.25, 'rgba(240,90,40,.6)'); g.addColorStop(1, 'rgba(200,60,30,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  seats.forEach((st, i) => {
+    st.ember = addOther(PR.createCampfire(), st.x - 1.0, st.z + 0.55, i * 1.1, 0.62);   // 불꽃 없이 돌·장작만
+    st.emberGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: emberTex, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, opacity: 0 })); st.emberGlow.scale.setScalar(0.95); st.emberGlow.position.set(st.x - 1.0, 0.1, st.z + 0.55); glowScene.add(st.emberGlow);
+  });
+  const visitLamp = PR.createLantern(); visitLamp.scale.setScalar(1.25); visitLamp.visible = false; scene.add(visitLamp); updaters.push(visitLamp);
+  const visitGlow = mkGlow(0.8); let visitK = 0, visitSeat = -1;
   addOther(PR.createCastle(), -6.6, 4.4, 0.5, 0.9); addOther(PR.createCastle(), 6.3, 4.6, -0.8, 0.75);
   // 비어 있는 자리: 돗자리와 조개만 남고, 발자국이 멀어진다
   addOther(PR.createMat(), 5.6, -0.4 + 2.6, -0.3, 0.9); addOther(PR.createShell('#f7c9b6'), 6.5, 2.9, 1, 0.9); addOther(PR.createConch(), 5.0, 3.0, 2, 0.8);
@@ -374,7 +383,7 @@ export function createScene(canvas, audio = null) {
   // ----- 마무리 패스 -----
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: halfOK ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: Q.msaa });
   if (!halfOK) rt.texture.colorSpace = THREE.SRGBColorSpace;
-  const finishU = { uOX: { value: 0 }, uMoonX: { value: 0.2 }, tScene: { value: rt.texture }, uRes: { value: new THREE.Vector2() }, uDpr: { value: 1 }, uPaper: { value: Q.finish ? 1 : 0 }, uSun: { value: new THREE.Vector2(0.7, 0.75) }, uDof: { value: 1 }, uFocus: { value: 0.35 }, uDusk: { value: 0 }, uHor: { value: 0.6 }, uSkyK: { value: 1 }, uNight: { value: 0 }, uSink: { value: 0 }, uTime: { value: 0 }, uSunR: { value: 0.04 }, uLamp0: { value: new THREE.Vector3() }, uLamp1: { value: new THREE.Vector3() }, uSunD: { value: new THREE.Vector2(0.65, 0.7) }, uLamp2: { value: new THREE.Vector3() }, uXDark: { value: XON ? 0.5 : 0 } };
+  const finishU = { uOX: { value: 0 }, uMoonX: { value: 0.2 }, tScene: { value: rt.texture }, uRes: { value: new THREE.Vector2() }, uDpr: { value: 1 }, uPaper: { value: Q.finish ? 1 : 0 }, uSun: { value: new THREE.Vector2(0.7, 0.75) }, uDof: { value: 1 }, uFocus: { value: 0.35 }, uDusk: { value: 0 }, uHor: { value: 0.6 }, uSkyK: { value: 1 }, uNight: { value: 0 }, uSink: { value: 0 }, uTime: { value: 0 }, uSunR: { value: 0.04 }, uLamp0: { value: new THREE.Vector3() }, uLamp1: { value: new THREE.Vector3() }, uSunD: { value: new THREE.Vector2(0.65, 0.7) }, uLamp2: { value: new THREE.Vector3() }, uLamp3: { value: new THREE.Vector3() }, uXDark: { value: XON ? 0.5 : 0 } };
   const finishScene = new THREE.Scene();
   const finish = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: finishU, depthTest: false, depthWrite: false, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: FINISH_FRAG,
@@ -589,7 +598,7 @@ export function createScene(canvas, audio = null) {
   }
 
   // ----- 모래 위 발자국과 낙서 (모래 상태 지도에 찍음. 물이 닿는 쪽은 파도에 조금씩 지워진다) -----
-  let printed = false, nextPage = 14, washT = 0, canopyK = 1, lastCanopy = 1; const tmp2 = new THREE.Vector3();
+  let printed = false, nextPage = 14, washT = 0, canopyK = 1, lastCanopy = 1; const tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3(), tmp4 = new THREE.Vector3();
   function stampPrints() {
     const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
     x.fillStyle = 'rgba(0,0,0,0.85)';
@@ -631,6 +640,17 @@ export function createScene(canvas, audio = null) {
     // S11 모닥불·반딧불·물가 빛
     if (night < 0.25) fireWant = 0;   // 낮에도 불 꺼진 모닥불 자리(돌·장작)는 남겨 둠
     fireK += (fireWant - fireK) * Math.min(1, camDt * 1.5); fire.userData.setOn(fireK);
+    { const nOn = ss((night - 0.3) / 0.4) * (others.visible ? 1 : 0);   // 다른 사람 자리의 잔불과 찾아간 자리의 랜턴
+      seats.forEach((st, i) => { st.emberGlow.visible = nOn > 0.01; st.emberGlow.material.opacity = nOn * (0.42 + 0.14 * Math.sin(simT * 2.1 + i * 1.7) * Math.sin(simT * 0.9 + i)); });
+      const want = view === 'focus' && focus.seat >= 0 ? 1 : 0;
+      if (want && focus.seat !== visitSeat) { visitSeat = focus.seat; visitK = 0; const st = seats[visitSeat]; visitLamp.position.set(st.x - 0.05, 0.03, st.z + 1.2); }
+      visitK += (want - visitK) * Math.min(1, camDt * 1.6); const lk = visitK * ss((night - 0.15) / 0.3);
+      visitLamp.visible = visitK > 0.02 && visitSeat >= 0; visitLamp.userData.setOn(lk);
+      if (visitLamp.visible) { visitLamp.userData.glowAt.getWorldPosition(tmp2); visitGlow.position.copy(tmp2); visitGlow.material.opacity = lk * (0.85 + 0.15 * Math.sin(simT * 7.3));
+        const [vx, vy] = screenOf(tmp2.set(visitLamp.position.x + 0.1, 0.1, visitLamp.position.z + 0.05)); finishU.uLamp3.value.set(vx / Wa, 1 - vy / H, 0.36 * Math.min(1, H / W * 1.6, Wa / H * 1.6) * lk); }
+      else { visitGlow.material.opacity = 0; finishU.uLamp3.value.z = 0; } }
+    // 꽃게: 모닥불이 켜져 있으면 가까이 가지 않게 (가까워지면 깜짝 놀라 땀 흘리며 물러남)
+    for (const cr of [crab, crab2]) { if (fireK > 0.3) { cr.updateWorldMatrix(true, false); const lp = cr.worldToLocal(tmp3.copy(fire.position)); const sc = cr.getWorldScale(tmp4).x || 1; cr.userData.heat = { x: lp.x, z: lp.z, r: 0.7 / sc }; } else cr.userData.heat = null; }
     fire.userData.glowAt.getWorldPosition(tmp2); fireGlow.position.copy(tmp2); fireGlow.material.opacity = fireK * (0.36 + 0.1 * Math.sin(simT * 9.1) * Math.sin(simT * 3.7));
     { const [fx, fy] = screenOf(tmp2); finishU.uLamp2.value.set(fx / Wa, 1 - fy / H, 0.5 * Math.min(1, H / W * 1.6, Wa / H * 1.15) * fireK); }
     { const fp = flyPts.geometry.attributes.position.array, fa = flyPts.geometry.attributes.aA.array, kF = ss((night - 0.5) / 0.4); flies.forEach((u, i) => { fp[i * 3] = u.x + Math.sin(simT * u.sp + u.ph) * 0.5; fp[i * 3 + 1] = u.y + Math.sin(simT * u.sp * 1.7 + u.ph * 2) * 0.2; fp[i * 3 + 2] = u.z + Math.cos(simT * u.sp * 0.8 + u.ph) * 0.4; fa[i] = kF * Math.max(0, Math.sin(simT * 1.3 + u.ph * 3)) ** 2; });
