@@ -222,3 +222,18 @@ export function xmasFleeceTexture() {
   for (const [cx, cy] of [[40, 100], [128, 130], [216, 100], [84, 160], [172, 160]]) flake(cx, cy, 11);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 1); return t;
 }
+
+/** 크리스마스: 헤드셋 대신 털 귀마개 (빨간 띠 + 복슬복슬 흰 털뭉치). createHeadset 과 같은 자리·크기 */
+export function createEarmuffs(r = 0.285) {
+  const g = new THREE.Group(); g.name = 'earmuffs';
+  const band = mesh(new THREE.TorusGeometry(r + 0.03, 0.018, 8, 28, Math.PI), '#d8463f', {}, 0.004); g.add(band);
+  const fluff = paintMat('#fbf6ee', { grain: 40, grainAmt: 0.25, tint: '#b8a8d8', rim: 0.45 });
+  const r2 = rng(17);
+  for (const s of [-1, 1]) {
+    const pg = new THREE.IcosahedronGeometry(r * 0.4, 3), pp = pg.attributes.position;
+    for (let i = 0; i < pp.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(pp, i); v.multiplyScalar(1 + (r2() - 0.5) * 0.16); pp.setXYZ(i, v.x, v.y, v.z); }
+    pg.computeVertexNormals();
+    const puff = new THREE.Mesh(pg, fluff); puff.scale.set(0.7, 1, 1); puff.position.set(s * (r + 0.035), -0.01, 0); puff.castShadow = true; addOutline(puff, LINE, 0.005, 12); g.add(puff);
+  }
+  return g;
+}

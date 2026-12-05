@@ -187,7 +187,7 @@ export function createScene(canvas, audio = null) {
   seal.group.rotation.order = 'YXZ'; seal.group.position.set(SPOT.x, 0.03, SPOT.z); seal.group.rotation.set(0, SEAL_YAW, 0);
   const sealCap = XON ? XM.createSantaHat() : createSeasonHat(); seal.bones.head.add(sealCap);   // S8: 머리 모양을 따라 쓰는 모자 (겨울엔 비니)
   // S9 강아지 친구 몽글이: 물범 오른쪽 돗자리 위
-  const sealSet = createHeadset(0.265); sealSet.position.set(0, 0.13, 0); sealSet.visible = false; seal.bones.head.add(sealSet);
+  const sealSet = XON ? XM.createEarmuffs(0.265) : createHeadset(0.265); sealSet.position.set(0, 0.13, 0); sealSet.visible = false; seal.bones.head.add(sealSet);
   const SX = seal.extras;
   const sealScarf = createScarf(XON); sealScarf.visible = false; seal.bones.spine.add(sealScarf);   // S9: 담요 대신 목도리
   const sealBeard = XM.createSantaBeard(); seal.bones.head.add(sealBeard);   // 크리스마스: 산타 수염 (꾸미기에서 떼기)
