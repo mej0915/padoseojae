@@ -231,6 +231,7 @@ export function createScene(canvas, audio = null) {
       fragmentShader: 'uniform sampler2D map; uniform vec3 uC; varying float vA; void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(t.rgb * uC, t.a * vA); \n#include <colorspace_fragment>\n}' });
     const pts = new THREE.Points(g, m); pts.frustumCulled = false; glowScene.add(pts); return pts; };
   const flyPts = mkDots(22, 0.12, '#e4ff9c'), shorePts = mkDots(46, 0.32, '#6fe6ff');
+  if (XON) flyPts.visible = shorePts.visible = false;   // 크리스마스: 눈이 내리니 반딧불·물가 빛 점은 빼고, 기본 버전에서만 보임
   const flies = Array.from({ length: 22 }, () => ({ x: -3 + Math.random() * 6, y: 0.25 + Math.random() * 1.1, z: SPOT.z - 0.8 + Math.random() * 2.6, ph: Math.random() * 20, sp: 0.3 + Math.random() * 0.5 }));
   const shore = Array.from({ length: 46 }, (_, i) => ({ i, ph: Math.random() * 10, base: new THREE.Vector3() }));
   function placeShore() { if (!L) return; const hw = (W / L.scale) / 2; shore.forEach((u, i) => { const sx = STAGE.focusX - hw * 1.1 + (i / (shore.length - 1)) * hw * 2.2, sy = 748 + 26 * Math.sin(i * 1.7) * Math.random(); u.base.copy(groundFromStage(sx, sy)).setY(0.03); }); }

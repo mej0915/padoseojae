@@ -174,3 +174,7 @@ button[hidden], .tip[hidden] { display: none; }
 .np-lists { display: inline-flex; gap: 2px; padding: 2px; border-radius: 14px; background: rgba(120, 90, 70, .1); }
 .np-lists button { min-width: 32px; padding: 0 6px; background: transparent; }
 .np-lists button[aria-pressed="true"] { background: #ffe3d6; box-shadow: inset 0 0 0 1.5px #e07a5f; }
+
+/* 모래글씨 쓰는 동안 글자가 파랗게 선택되지 않게 (입력칸은 제외) */
+#dlg-sand, #dlg-sand *:not(input):not(textarea) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#pad { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

@@ -114,7 +114,7 @@ let padRaf = 0; const drawPad = () => { if (!padRaf) padRaf = requestAnimationFr
 const ppos = (e) => { const r = pad.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
 // S8: 손가락 속도로 굵기를 정한다(천천히 = 넓고 깊게, 빠르게 = 가늘게). 끊김 없이 촘촘한 점(합쳐진 이벤트까지)을 모은다
 let lastT = 0, lastW = 1.1;
-pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); e.preventDefault(); const p = ppos(e); lastT = performance.now(); lastW = 1.15; cur = [[p[0], p[1], 1.15]]; drawPad(); sfx.scratchStart(); });
+pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); e.preventDefault(); try { getSelection()?.removeAllRanges(); } catch { /* */ } const p = ppos(e); lastT = performance.now(); lastW = 1.15; cur = [[p[0], p[1], 1.15]]; drawPad(); sfx.scratchStart(); });
 pad.addEventListener('pointermove', (e) => {
   if (!cur) return; let moved = 0;
   for (const ev of (e.getCoalescedEvents?.() || [e])) {
@@ -395,3 +395,6 @@ $('jr-file').addEventListener('change', async () => {
   const f = $('jr-file').files[0]; $('jr-file').value = ''; if (!f) return;
   try { const n = await journal.importFile(f, (data) => mergeCastle(data?.castle)); renderJournal(); tip(n ? `남긴 글 ${n}개를 불러왔어요` : '새로 불러올 글이 없어요 (이미 모두 있어요)', 4000); } catch { tip('이 파일은 불러올 수 없어요. 파도서재에서 내보낸 파일인지 확인해 주세요', 5000); }
 });
+
+// 모래글씨: 쓰는 중에 길게 누르기·끌기로 생기는 글자 선택을 막음
+$('dlg-sand').addEventListener('selectstart', (e) => { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); });
