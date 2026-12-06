@@ -398,3 +398,27 @@ $('jr-file').addEventListener('change', async () => {
 
 // 모래글씨: 쓰는 중에 길게 누르기·끌기로 생기는 글자 선택을 막음
 $('dlg-sand').addEventListener('selectstart', (e) => { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); });
+
+// ----- 새 버전 확인: 홈 화면에 추가한 앱은 예전 화면을 붙잡고 있어서, 열 때마다 새 버전이 나왔는지 보고 바뀌었으면 새로 연다 -----
+(() => {
+  const cur = document.querySelector('script[type="module"][src*="assets/index-"]')?.getAttribute('src')?.match(/index-[\w-]+\.js/)?.[0];
+  if (!cur) return;   // 개발 서버·한 파일짜리에서는 하지 않음
+  let busy = false;
+  const typing = () => [...document.querySelectorAll('.dlg')].some((d) => !d.hidden);   // 무언가 쓰는 중이면 방해하지 않음
+  async function check(auto) {
+    if (busy) return; busy = true;
+    try {
+      const html = await (await fetch(`./index.html?check=${Date.now()}`, { cache: 'no-store' })).text();
+      const latest = html.match(/index-[\w-]+\.js/)?.[0];
+      if (latest && latest !== cur) {
+        const go = () => { const q = new URLSearchParams(location.search); q.set('v', latest.slice(6, -3)); location.replace(`${location.pathname}?${q}`); };
+        let tried = ''; try { tried = sessionStorage.getItem('padoseojae.upd') || ''; sessionStorage.setItem('padoseojae.upd', latest); } catch { /* */ }
+        if (auto && !typing() && tried !== latest) go(); else tip('새 버전이 나왔어요. 앱을 다시 열면 바뀌어요', 6000);
+      }
+    } catch { /* 오프라인 등: 다음에 */ }
+    busy = false;
+  }
+  check(true);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(true); });
+  addEventListener('pageshow', (e) => { if (e.persisted) check(true); });
+})();
