@@ -422,3 +422,12 @@ $('dlg-sand').addEventListener('selectstart', (e) => { if (!/^(INPUT|TEXTAREA)$/
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(true); });
   addEventListener('pageshow', (e) => { if (e.persisted) check(true); });
 })();
+
+// ----- 홈 화면 앱(PWA): 서비스 워커를 등록해 인터넷이 없어도 열리게 한다 (빌드한 화면에서만) -----
+if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !== 'file:') {
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => { /* 지원하지 않는 곳: 그냥 웹페이지로 */ });
+  });
+}
