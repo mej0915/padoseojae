@@ -205,9 +205,11 @@ export function createScene(canvas, audio = null) {
   const sealChar = { group: seal.group, head: seal.bones.head, front: -1,
     update(t, dt) {
       motion.update(dt);
+      // 아보카도: 오뚝이처럼 바닥을 축으로 살랑살랑 뒤뚱거림
+      if (seal.kind === 'avocado') { seal.body.rotation.z = 0.055 * Math.sin(t * 2.3); seal.body.rotation.x = 0.02 * Math.sin(t * 4.6); } else if (seal.body.rotation.z) seal.body.rotation.set(0, 0, 0);
       blinkT -= dt; if (blinkT < -0.13) blinkT = 2.4 + Math.random() * 3.4 + (Math.random() < 0.2 ? -2.1 : 0);   // 가끔 두 번 연달아 깜빡
       const closed = motion.state.eyes > 0.5 || blinkT < 0;
-      const sleepy = motion.state.eyes <= 0.5 || motion.state.sleepy; for (const l of SX.lids) { l.visible = closed; l.rotation.z = sleepy ? Math.PI : 0; l.position.y = sleepy ? 0.178 : 0.162; } for (const e of SX.eyes) e.visible = !closed;
+      const sleepy = motion.state.eyes <= 0.5 || motion.state.sleepy; for (const l of SX.lids) { l.visible = closed; l.rotation.z = sleepy ? Math.PI : 0; l.position.y = (sleepy ? 0.178 : 0.162) + (seal.kind === 'avocado' ? seal.avoLidDy : 0); } for (const e of SX.eyes) e.visible = !closed;
       SX.mug.visible = !!motion.state.show.mug; SX.wine.visible = !!motion.state.show.wine; { const b = motion.state.blush || 0; for (const m of SX.blushes) { m.material.opacity = 0.45 + 0.5 * b; m.material.color.setRGB(0.95, 0.63 - 0.3 * b, 0.63 - 0.3 * b); m.scale.set(1 + 0.45 * b, 0.7 + 0.35 * b, 1); } } SX.leaf.visible = !!motion.state.show.leaf; SX.skewer.visible = !!motion.state.show.skewer;
     } };
   const chars = [sealChar], charIdx = 0;

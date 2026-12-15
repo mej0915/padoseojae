@@ -17,8 +17,8 @@ const PROFILE = [
 ];
 // S14 아보카도 몸: 아래는 크고 둥글고 위로 갈수록 좁아지는 서양배 모양 (머리 높이 둘레는 물범과 비슷하게 두어 모자·눈 위치를 그대로 씀)
 const AVO_PROFILE = [
-  [0.0, 0.0], [0.2, 0.01], [0.32, 0.05], [0.385, 0.14], [0.4, 0.25], [0.385, 0.36], [0.345, 0.47],
-  [0.3, 0.56], [0.275, 0.64], [0.265, 0.72], [0.252, 0.8], [0.222, 0.88], [0.17, 0.95], [0.09, 1.0], [0.0, 1.02],
+  [0.0, 0.0], [0.25, 0.012], [0.39, 0.055], [0.455, 0.13], [0.475, 0.24], [0.46, 0.35], [0.415, 0.46],
+  [0.355, 0.56], [0.31, 0.64], [0.288, 0.72], [0.272, 0.8], [0.24, 0.88], [0.185, 0.95], [0.1, 1.0], [0.0, 1.02],
 ];
 
 function bodyGeometry(profile = PROFILE) {
@@ -247,7 +247,7 @@ export function createSeal({ shawlMap = null } = {}) {
   const avoCut = []; const avoFace = new THREE.Group(); avoFace.name = 'avocado-face'; avoFace.visible = false; head.add(avoFace);
   // 반으로 똑 가른 아보카도: 몸 앞쪽을 평평하게 잘라(z = AVO_Z) 뒤쪽만 둥근 껍질로 남기고, 잘린 면에 평평한 단면과 큰 씨를 붙임
   const AVO_Z = -0.05, geoAvo = bodyGeometry(AVO_PROFILE);
-  { const ps = geoAvo.attributes.position; for (let i = 0; i < ps.count; i++) if (ps.getZ(i) < AVO_Z) ps.setZ(i, AVO_Z); geoAvo.computeVertexNormals(); }
+  { const ps = geoAvo.attributes.position; for (let i = 0; i < ps.count; i++) { const z = ps.getZ(i); ps.setZ(i, z < AVO_Z ? AVO_Z : AVO_Z + (z - AVO_Z) * 1.3); } geoAvo.computeVertexNormals(); }   // 앞은 평평한 단면, 등은 더 두툼하게
   const skinByY = (g) => { const ps = g.attributes.position, idx = [], wts = [], ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     for (let i = 0; i < ps.count; i++) { const y = ps.getY(i), wH = ss(0.58, 0.74, y), wU = ss(0.28, 0.5, y); idx.push(0, 1, 2, 0); wts.push(1 - wU, wU - wH, wH, 0); }
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wts, 4)); return g; };
@@ -267,8 +267,8 @@ export function createSeal({ shawlMap = null } = {}) {
     };
     // 가장자리 진초록 껍질 → 초록 → 연두 → 가운데 연노랑 속살
     [[1, '#3f6129', '#2c4a1c'], [0.95, '#7aa843', '#557a32'], [0.88, '#a9cd5f', '#7a9c48'], [0.8, '#cde27c', '#93ad5c'], [0.7, '#e4eb98', '#b6c070'], [0.56, '#f3f0b2', '#cfc888']].forEach(([k, c, t], i) => flat(k, c, t, i));
-    const pit = part(new THREE.SphereGeometry(0.2, 32, 22), paintMat('#a05e34', { grain: 14, grainAmt: 0.14, tint: '#5a3020', rim: 0.55 }), 'avo-pit'); pit.position.set(0, -0.13, AVO_Z - 0.03); pit.scale.set(1, 1.1, 1); avo.add(pit);
-    const shine = new THREE.Mesh(new THREE.CircleGeometry(0.045, 18), new THREE.MeshBasicMaterial({ color: '#f4cfa6', transparent: true, opacity: 0.6, depthWrite: false })); shine.position.set(-0.07, -0.04, AVO_Z - 0.205); shine.rotation.y = Math.PI; shine.scale.y = 0.75; avo.add(shine);
+    const pit = part(new THREE.SphereGeometry(0.225, 32, 22), paintMat('#a05e34', { grain: 14, grainAmt: 0.14, tint: '#5a3020', rim: 0.55 }), 'avo-pit'); pit.position.set(0, -0.15, AVO_Z - 0.035); pit.scale.set(1, 1.1, 1); avo.add(pit);
+    const shine = new THREE.Mesh(new THREE.CircleGeometry(0.045, 18), new THREE.MeshBasicMaterial({ color: '#f4cfa6', transparent: true, opacity: 0.6, depthWrite: false })); shine.position.set(-0.08, -0.05, AVO_Z - 0.225); shine.rotation.y = Math.PI; shine.scale.y = 0.75; avo.add(shine);
     const stem = part(new THREE.CylinderGeometry(0.014, 0.02, 0.05, 8), paintMat('#7a5236', { grain: 10 }), 'avo-stem'); stem.position.set(0, 0.3, 0.05); avoFace.add(stem); }
   // 얼굴(눈·눈꺼풀·볼·안경 자리)을 평평한 단면 위로 당겨 붙임: 머리 뼈의 기본 기울기(-0.26)를 되돌려 머리 기준 이동량을 구함
   const toHead = (x, y, z) => new THREE.Vector3(x, y, z).applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.26);
@@ -299,10 +299,10 @@ export function createSeal({ shawlMap = null } = {}) {
     carrot.visible = k === 'snowman'; const nz = head.getObjectByName('nose'); if (nz) nz.visible = k !== 'snowman' && k !== 'avocado';
     const av = k === 'avocado'; avo.visible = avoFace.visible = av; for (const m of avoCut) m.visible = av; belly.visible = !av;
     body.geometry = bodyLine.geometry = av ? geoAvo : geo;
-    if (av !== faceShifted) { for (const [o, d] of faceShift) o.position.addScaledVector(d, av ? 1 : -1); faceShifted = av; } for (const f of flippers) f.visible = !av; for (const g of avoLimbs) g.visible = av; armL.position.x = av ? -0.33 : -0.255; armR.position.x = av ? 0.33 : 0.255;
+    if (av !== faceShifted) { for (const [o, d] of faceShift) o.position.addScaledVector(d, av ? 1 : -1); faceShifted = av; } for (const f of flippers) f.visible = !av; for (const g of avoLimbs) g.visible = av; armL.position.x = av ? -0.39 : -0.255; armR.position.x = av ? 0.39 : 0.255;
     for (const n of ['muzzleL', 'muzzleR']) { const m = head.getObjectByName(n); if (m) m.visible = !av; }
     return K.name;
   }
 
-  return { group, body, skeleton, bones: { root, spine, head, armL, armR, footL, footR, book }, slots, extras: { lids, eyes, mug, wine, blushes: [head.getObjectByName('blushL'), head.getObjectByName('blushR')], leaf, blanket, glasses, shawl, skewer }, setKind, get kind() { return kind; }, KINDS };
+  return { group, body, skeleton, bones: { root, spine, head, armL, armR, footL, footR, book }, slots, extras: { lids, eyes, mug, wine, blushes: [head.getObjectByName('blushL'), head.getObjectByName('blushR')], leaf, blanket, glasses, shawl, skewer }, setKind, get kind() { return kind; }, KINDS, avoLidDy: toHead(0, 0, 0.17).y };
 }
