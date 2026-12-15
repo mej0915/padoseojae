@@ -237,18 +237,33 @@ export function createSeal({ shawlMap = null } = {}) {
   earsBear.visible = earsBunny.visible = false;
   // 크리스마스: 눈사람 친구 (하얀 몸 + 당근 코)
   const carrot = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.13, 10), paintMat('#f08a3c', { grain: 10, rim: 0.3 })); carrot.rotation.x = -Math.PI / 2; carrot.position.set(0, 0.125, -0.3); carrot.visible = false; head.add(carrot);
+  // S14 아보카도 친구: 반 가른 아보카도 (짙은 초록 껍질 + 연두빛 속살 + 배에 갈색 씨)
+  const avo = new THREE.Group(); avo.name = 'avocado'; avo.visible = false; spine.add(avo);
+  const avoFace = new THREE.Group(); avoFace.name = 'avocado-face'; avoFace.visible = false; head.add(avoFace);
+  { const flesh = paintMat('#e4ea9a', { grain: 9, grainAmt: 0.1, tint: '#9cb86a', rim: 0.35, form: 0.6 });
+    const rind = paintMat('#c9dc7a', { grain: 9, grainAmt: 0.1, tint: '#7f9a52', rim: 0.3, form: 0.6 });
+    const f1 = part(new THREE.SphereGeometry(0.2, 28, 18), flesh, 'avo-flesh', { outline: false }); f1.position.set(0, -0.07, -0.222); f1.scale.set(1.12, 1.72, 0.36); avo.add(f1);
+    const r1 = part(new THREE.SphereGeometry(0.2, 28, 18), rind, 'avo-rind', { outline: false }); r1.position.set(0, -0.07, -0.214); r1.scale.set(1.2, 1.8, 0.36); avo.add(r1);
+    const pit = part(new THREE.SphereGeometry(0.088, 22, 16), paintMat('#9a5a34', { grain: 14, grainAmt: 0.18, tint: '#5a3020', rim: 0.5 }), 'avo-pit'); pit.position.set(0, -0.17, -0.27); pit.scale.set(1, 1.08, 0.75); avo.add(pit);
+    const shine = new THREE.Mesh(new THREE.CircleGeometry(0.022, 12), new THREE.MeshBasicMaterial({ color: '#f2c9a0', transparent: true, opacity: 0.7, depthWrite: false })); shine.position.set(-0.03, -0.13, -0.338); shine.rotation.y = Math.PI; shine.scale.y = 0.7; avo.add(shine);
+    const f2 = part(new THREE.SphereGeometry(0.2, 28, 18), flesh, 'avo-face', { outline: false }); f2.position.set(0, 0.07, -0.15); f2.scale.set(0.98, 1.05, 0.3); avoFace.add(f2);
+    const r2 = part(new THREE.SphereGeometry(0.2, 28, 18), rind, 'avo-face-rind', { outline: false }); r2.position.set(0, 0.07, -0.145); r2.scale.set(1.06, 1.13, 0.3); avoFace.add(r2);
+    const stem = part(new THREE.CylinderGeometry(0.014, 0.02, 0.05, 8), paintMat('#7a5236', { grain: 10 }), 'avo-stem'); stem.position.set(0, 0.3, 0.01); avoFace.add(stem); }
   const KINDS = {
     seal: { name: '노란 물범', fur: '#f6db8c', cream: '#fbecc4' },
     bear: { name: '곰돌이', fur: '#c99670', cream: '#f3dcc0' },
     bunny: { name: '하얀 토끼', fur: '#fbf4ea', cream: '#ffffff' },
     snowman: { name: '눈사람', fur: '#fdfcfa', cream: '#ffffff' },
+    avocado: { name: '아보카도', fur: '#6a9440', cream: '#e4ea9a' },
   };
   let kind = 'seal';
   function setKind(k) {
     if (!KINDS[k]) k = 'seal'; kind = k; const K = KINDS[k];
     fur.color.set(K.fur); cream.color.set(K.cream);
     earsBear.visible = k === 'bear'; earsBunny.visible = k === 'bunny';
-    carrot.visible = k === 'snowman'; const nz = head.getObjectByName('nose'); if (nz) nz.visible = k !== 'snowman';
+    carrot.visible = k === 'snowman'; const nz = head.getObjectByName('nose'); if (nz) nz.visible = k !== 'snowman' && k !== 'avocado';
+    const av = k === 'avocado'; avo.visible = avoFace.visible = av; belly.visible = !av;
+    for (const n of ['muzzleL', 'muzzleR']) { const m = head.getObjectByName(n); if (m) m.visible = !av; }
     return K.name;
   }
 

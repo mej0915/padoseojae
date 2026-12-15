@@ -170,7 +170,7 @@ function openShell(n, mine, who) {
 S.onNightLevel = (k) => audio.setNight(k);
 S.onNight = (step, k, first) => { if (first) return; if (step === 1) tip('해가 바다 뒤로 넘어가요. 곧 밤바다예요', 4500); if (step === 2) { sfx.cloth(); tip('밤이 되어 랜턴을 켜고 털담요를 둘렀어요', 4500); } };
 // S10: 캐릭터 바꾸기 (같은 동작, 다른 친구)
-const KIND_KEY = 'padoseojae.kind', KIND_ORDER = S.xmas ? ['seal', 'bear', 'bunny', 'snowman'] : ['seal', 'bear', 'bunny'];
+const KIND_KEY = 'padoseojae.kind', KIND_ORDER = S.xmas ? ['seal', 'bear', 'bunny', 'snowman', 'avocado'] : ['seal', 'bear', 'bunny', 'avocado'];
 function setKind(k, quiet) { const name = S.setKind(k); try { localStorage.setItem(KIND_KEY, k); } catch { /* */ } $('act-kind').querySelector('span').textContent = name; if (!quiet) { sfx.cloth(); S.act('hello'); } }
 try { const k0 = localStorage.getItem(KIND_KEY) || 'seal'; setKind(KIND_ORDER.includes(k0) ? k0 : 'seal', true); } catch { setKind('seal', true); }
 $('act-kind').addEventListener('click', () => { const i = KIND_ORDER.indexOf(S.kind); setKind(KIND_ORDER[(i + 1) % KIND_ORDER.length]); });
