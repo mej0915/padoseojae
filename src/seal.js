@@ -15,9 +15,14 @@ const PROFILE = [
   [0.0, 0.0], [0.17, 0.01], [0.27, 0.05], [0.325, 0.14], [0.34, 0.26], [0.33, 0.38], [0.3, 0.49],
   [0.272, 0.58], [0.262, 0.65], [0.266, 0.73], [0.258, 0.81], [0.232, 0.89], [0.18, 0.96], [0.1, 1.01], [0.0, 1.03],
 ];
+// S14 아보카도 몸: 아래는 크고 둥글고 위로 갈수록 좁아지는 서양배 모양 (머리 높이 둘레는 물범과 비슷하게 두어 모자·눈 위치를 그대로 씀)
+const AVO_PROFILE = [
+  [0.0, 0.0], [0.2, 0.01], [0.32, 0.05], [0.385, 0.14], [0.4, 0.25], [0.385, 0.36], [0.345, 0.47],
+  [0.3, 0.56], [0.275, 0.64], [0.265, 0.72], [0.252, 0.8], [0.222, 0.88], [0.17, 0.95], [0.09, 1.0], [0.0, 1.02],
+];
 
-function bodyGeometry() {
-  const curve = new THREE.SplineCurve(PROFILE.map(([r, y]) => new THREE.Vector2(r, y)));
+function bodyGeometry(profile = PROFILE) {
+  const curve = new THREE.SplineCurve(profile.map(([r, y]) => new THREE.Vector2(r, y)));
   const pts = curve.getPoints(48).map((p) => new THREE.Vector2(Math.max(0, p.x), p.y));
   pts[0].x = 0; pts[pts.length - 1].x = 0;
   const geo = new THREE.LatheGeometry(pts, 48);
@@ -240,25 +245,26 @@ export function createSeal({ shawlMap = null } = {}) {
   // S14 아보카도 친구: 반 가른 아보카도 (짙은 초록 껍질 + 연두빛 속살 + 배에 갈색 씨)
   const avo = new THREE.Group(); avo.name = 'avocado'; avo.visible = false; spine.add(avo);
   const avoCut = []; const avoFace = new THREE.Group(); avoFace.name = 'avocado-face'; avoFace.visible = false; head.add(avoFace);
-  { const flesh = paintMat('#e6ec9e', { grain: 9, grainAmt: 0.1, tint: '#9cb86a', rim: 0.3, form: 0.5 });
-    const rind = paintMat('#b9d46a', { grain: 9, grainAmt: 0.1, tint: '#7f9a52', rim: 0.3, form: 0.5 });
-    // 몸 앞면 전체를 덮는 단면: 몸 모양(위가 좁고 아래가 넓은 서양배)을 그대로 따라가고 가장자리에 껍질 테두리만 남김
+  const geoAvo = bodyGeometry(AVO_PROFILE);
+  { const layer = (c, t) => paintMat(c, { grain: 9, grainAmt: 0.08, tint: t, rim: 0.25, form: 0.45 });
+    // 반 가른 단면: 몸 앞면을 덮는 층을 겹쳐 가장자리 진초록 껍질 → 초록 → 연두 → 가운데 노란 속살로 번지게
     const cut = (thresh, push, mat, name) => {
-      const g = geo.clone(), n = g.attributes.normal, ps = g.attributes.position, ix = g.index.array, keep = [];
+      const g = geoAvo.clone(), n = g.attributes.normal, ps = g.attributes.position, ix = g.index.array, keep = [];
       for (let i = 0; i < ix.length; i += 3) { if (n.getZ(ix[i]) < thresh && n.getZ(ix[i + 1]) < thresh && n.getZ(ix[i + 2]) < thresh) keep.push(ix[i], ix[i + 1], ix[i + 2]); }
       for (let i = 0; i < ps.count; i++) ps.setXYZ(i, ps.getX(i) + n.getX(i) * push, ps.getY(i) + n.getY(i) * push, ps.getZ(i) + n.getZ(i) * push);
       g.setIndex(keep); const m = new THREE.SkinnedMesh(g, mat); m.name = name; m.visible = false; body.add(m); m.bind(skeleton, body.bindMatrix); return m;
     };
-    avoCut.push(cut(-0.22, 0.003, rind, 'avo-rind'), cut(-0.36, 0.006, flesh, 'avo-flesh'));
-    const pit = part(new THREE.SphereGeometry(0.125, 24, 18), paintMat('#9a5a34', { grain: 14, grainAmt: 0.18, tint: '#5a3020', rim: 0.5 }), 'avo-pit'); pit.position.set(0, -0.14, -0.255); pit.scale.set(1, 1.1, 0.7); avo.add(pit);
-    const shine = new THREE.Mesh(new THREE.CircleGeometry(0.026, 14), new THREE.MeshBasicMaterial({ color: '#f2c9a0', transparent: true, opacity: 0.7, depthWrite: false })); shine.position.set(-0.035, -0.11, -0.33); shine.rotation.y = Math.PI; shine.scale.y = 0.7; avo.add(shine);
-    const stem = part(new THREE.CylinderGeometry(0.014, 0.02, 0.05, 8), paintMat('#7a5236', { grain: 10 }), 'avo-stem'); stem.position.set(0, 0.3, 0.01); avoFace.add(stem); }
+    for (const [t, c, tt, i] of [[-0.16, '#79a843', '#557a32', 0], [-0.26, '#a2c95c', '#7a9c48', 1], [-0.36, '#c2dc74', '#93ad5c', 2], [-0.47, '#d9e78a', '#adbb6a', 3], [-0.6, '#ecedA0', '#c0c47a', 4], [-0.72, '#f5f0b0', '#cfc888', 5]]) avoCut.push(cut(t, 0.003 + i * 0.0015, layer(c, tt), 'avo-layer' + i));
+    const pit = part(new THREE.SphereGeometry(0.155, 28, 20), paintMat('#a05e34', { grain: 14, grainAmt: 0.16, tint: '#5a3020', rim: 0.55 }), 'avo-pit'); pit.position.set(0, -0.17, -0.325); pit.scale.set(1, 1.12, 0.55); avo.add(pit);
+    const shine = new THREE.Mesh(new THREE.CircleGeometry(0.035, 16), new THREE.MeshBasicMaterial({ color: '#f4cfa6', transparent: true, opacity: 0.65, depthWrite: false })); shine.position.set(-0.05, -0.1, -0.413); shine.rotation.y = Math.PI; shine.scale.y = 0.75; avo.add(shine);
+    const stem = part(new THREE.CylinderGeometry(0.014, 0.02, 0.05, 8), paintMat('#7a5236', { grain: 10 }), 'avo-stem'); stem.position.set(0, 0.3, 0.01); avoFace.add(stem);
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0055, 6, 14, Math.PI), dark); smile.name = 'avo-smile'; smile.rotation.z = Math.PI; smile.position.set(0, 0.125, -0.25); avoFace.add(smile); }
   const KINDS = {
     seal: { name: '노란 물범', fur: '#f6db8c', cream: '#fbecc4' },
     bear: { name: '곰돌이', fur: '#c99670', cream: '#f3dcc0' },
     bunny: { name: '하얀 토끼', fur: '#fbf4ea', cream: '#ffffff' },
     snowman: { name: '눈사람', fur: '#fdfcfa', cream: '#ffffff' },
-    avocado: { name: '아보카도', fur: '#6a9440', cream: '#e4ea9a' },
+    avocado: { name: '아보카도', fur: '#3f6129', cream: '#e4ea9a' },
   };
   let kind = 'seal';
   function setKind(k) {
@@ -267,6 +273,7 @@ export function createSeal({ shawlMap = null } = {}) {
     earsBear.visible = k === 'bear'; earsBunny.visible = k === 'bunny';
     carrot.visible = k === 'snowman'; const nz = head.getObjectByName('nose'); if (nz) nz.visible = k !== 'snowman' && k !== 'avocado';
     const av = k === 'avocado'; avo.visible = avoFace.visible = av; for (const m of avoCut) m.visible = av; belly.visible = !av;
+    body.geometry = bodyLine.geometry = av ? geoAvo : geo; armL.position.x = av ? -0.33 : -0.255; armR.position.x = av ? 0.33 : 0.255;
     for (const n of ['muzzleL', 'muzzleR']) { const m = head.getObjectByName(n); if (m) m.visible = !av; }
     return K.name;
   }
