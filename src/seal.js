@@ -254,24 +254,36 @@ export function createSeal({ shawlMap = null } = {}) {
   { const curve = new THREE.SplineCurve(AVO_PROFILE.map(([r, y]) => new THREE.Vector2(r, y))), zz = AVO_Z / 0.9;
     const rim = curve.getPoints(64).map((q) => [Math.sqrt(Math.max(0, q.x * q.x - zz * zz)), q.y]).filter(([x], i, arr) => x > 0.004 || i === 0 || i === arr.length - 1);
     const CY = 0.44;
+    // 단면은 촘촘한 격자로 만들어 머리가 움직일 때 몸과 함께 자연스럽게 휘게 함 (큰 삼각형이면 몸을 뚫고 줄무늬가 생김)
+    const hwAt = (y) => { for (let j = 1; j < rim.length; j++) if (rim[j][1] >= y) { const [x0, y0] = rim[j - 1], [x1, y1] = rim[j]; return x0 + (x1 - x0) * ((y - y0) / Math.max(1e-6, y1 - y0)); } return 0; };
+    const y0 = rim[0][1], y1 = rim[rim.length - 1][1];
     const flat = (k, color, tint, i) => {
-      const sh = new THREE.Shape(), P = (x, y) => [x * k, CY + (y - CY) * k];
-      rim.forEach(([x, y], j) => { const [a, b] = P(x, y); if (j === 0) sh.moveTo(a, b); else sh.lineTo(a, b); });
-      for (let j = rim.length - 1; j >= 0; j--) { const [a, b] = P(-rim[j][0], rim[j][1]); sh.lineTo(a, b); }
-      const g = new THREE.ShapeGeometry(sh, 6); g.rotateY(Math.PI); g.translate(0, 0, AVO_Z - 0.0015 - i * 0.0015); skinByY(g);
-      const m = new THREE.SkinnedMesh(g, paintMat(color, { grain: 9, grainAmt: 0.07, tint, rim: 0.12, form: 0.2 })); m.name = 'avo-cut' + i; m.visible = false; body.add(m); m.bind(skeleton, body.bindMatrix); avoCut.push(m);
+      const R = 60, C = 18, pos = [], ix = [];
+      for (let r = 0; r <= R; r++) { const yb = y0 + (y1 - y0) * r / R, w = hwAt(yb); for (let c = 0; c <= C; c++) { const t = c / C * 2 - 1; pos.push(t * w * k, CY + (yb - CY) * k, AVO_Z - 0.003 - i * 0.003); } }
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const a = r * (C + 1) + c, b = a + C + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); skinByY(g);
+      const mat = paintMat(color, { grain: 9, grainAmt: 0.07, tint, rim: 0.12, form: 0.2, side: THREE.DoubleSide }); mat.polygonOffset = true; mat.polygonOffsetFactor = -1 - i; mat.polygonOffsetUnits = -4 * (i + 1);
+      const m = new THREE.SkinnedMesh(g, mat); m.name = 'avo-cut' + i; m.visible = false; body.add(m); m.bind(skeleton, body.bindMatrix); avoCut.push(m);
     };
     // 가장자리 진초록 껍질 → 초록 → 연두 → 가운데 연노랑 속살
     [[1, '#3f6129', '#2c4a1c'], [0.95, '#7aa843', '#557a32'], [0.88, '#a9cd5f', '#7a9c48'], [0.8, '#cde27c', '#93ad5c'], [0.7, '#e4eb98', '#b6c070'], [0.56, '#f3f0b2', '#cfc888']].forEach(([k, c, t], i) => flat(k, c, t, i));
-    const pit = part(new THREE.SphereGeometry(0.2, 32, 22), paintMat('#a05e34', { grain: 14, grainAmt: 0.14, tint: '#5a3020', rim: 0.55 }), 'avo-pit'); pit.position.set(0, -0.13, AVO_Z); pit.scale.set(1, 1.1, 0.7); avo.add(pit);
-    const shine = new THREE.Mesh(new THREE.CircleGeometry(0.045, 18), new THREE.MeshBasicMaterial({ color: '#f4cfa6', transparent: true, opacity: 0.6, depthWrite: false })); shine.position.set(-0.07, -0.04, AVO_Z - 0.125); shine.rotation.y = Math.PI; shine.scale.y = 0.75; avo.add(shine);
+    const pit = part(new THREE.SphereGeometry(0.2, 32, 22), paintMat('#a05e34', { grain: 14, grainAmt: 0.14, tint: '#5a3020', rim: 0.55 }), 'avo-pit'); pit.position.set(0, -0.13, AVO_Z - 0.03); pit.scale.set(1, 1.1, 1); avo.add(pit);
+    const shine = new THREE.Mesh(new THREE.CircleGeometry(0.045, 18), new THREE.MeshBasicMaterial({ color: '#f4cfa6', transparent: true, opacity: 0.6, depthWrite: false })); shine.position.set(-0.07, -0.04, AVO_Z - 0.205); shine.rotation.y = Math.PI; shine.scale.y = 0.75; avo.add(shine);
     const stem = part(new THREE.CylinderGeometry(0.014, 0.02, 0.05, 8), paintMat('#7a5236', { grain: 10 }), 'avo-stem'); stem.position.set(0, 0.3, 0.05); avoFace.add(stem); }
   // 얼굴(눈·눈꺼풀·볼·안경 자리)을 평평한 단면 위로 당겨 붙임: 머리 뼈의 기본 기울기(-0.26)를 되돌려 머리 기준 이동량을 구함
   const toHead = (x, y, z) => new THREE.Vector3(x, y, z).applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.26);
-  const faceShift = [['eyeL', 0.196], ['eyeR', 0.196], ['lidL', 0.196], ['lidR', 0.196], ['blushL', 0.154], ['blushR', 0.154]].map(([n, dz]) => [head.getObjectByName(n), toHead(0, 0, dz)]).filter(([o]) => o);
-  faceShift.push([slots.face, toHead(0, 0, 0.196)]);
-  { const smile = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.006, 6, 14, Math.PI), dark); smile.name = 'avo-smile'; smile.rotation.z = Math.PI; smile.position.copy(toHead(0, 0.055, AVO_Z - 0.012)); smile.rotation.x = 0.26; avoFace.add(smile); }
+  const faceShift = [['eyeL', 0.17], ['eyeR', 0.17], ['lidL', 0.17], ['lidR', 0.17], ['blushL', 0.128], ['blushR', 0.128]].map(([n, dz]) => [head.getObjectByName(n), toHead(0, 0, dz)]).filter(([o]) => o);
+  faceShift.push([slots.face, toHead(0, 0, 0.17)]);
+  { const smile = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.006, 6, 14, Math.PI), dark); smile.name = 'avo-smile'; smile.rotation.z = Math.PI; smile.position.copy(toHead(0, 0.055, AVO_Z - 0.036)); smile.rotation.x = 0.26; avoFace.add(smile); }
   let faceShifted = false;
+  // 아보카도 팔다리: 지느러미 대신 가는 막대 팔(끝에 동그란 손)과 짧은 막대 다리(동그란 발). 같은 뼈에 달아 모든 동작이 그대로 됨
+  const limbMat = paintMat('#3f6129', { grain: 8, rim: 0.3 }), flippers = [armL, armR, footL, footR].map((b) => b.getObjectByName(`${b.name}-flipper`)).filter(Boolean), avoLimbs = [];
+  for (const b of [armL, armR]) { const g = new THREE.Group(); g.visible = false;
+    const st = part(new THREE.CylinderGeometry(0.013, 0.013, 0.17, 8), limbMat, 'avo-arm'); st.position.y = -0.09; g.add(st);
+    const hd = part(new THREE.SphereGeometry(0.036, 14, 10), limbMat, 'avo-hand'); hd.position.y = -0.19; g.add(hd); b.add(g); avoLimbs.push(g); }
+  for (const b of [footL, footR]) { const g = new THREE.Group(); g.visible = false;
+    const st = part(new THREE.CylinderGeometry(0.013, 0.013, 0.08, 8), limbMat, 'avo-leg'); st.position.set(0, 0.0, -0.03); st.rotation.x = 1.2; g.add(st);
+    const ft = part(new THREE.SphereGeometry(0.04, 14, 10), limbMat, 'avo-foot'); ft.position.set(0, -0.015, -0.075); ft.scale.set(1, 0.7, 1.3); g.add(ft); b.add(g); avoLimbs.push(g); }
   const KINDS = {
     seal: { name: '노란 물범', fur: '#f6db8c', cream: '#fbecc4' },
     bear: { name: '곰돌이', fur: '#c99670', cream: '#f3dcc0' },
@@ -287,7 +299,7 @@ export function createSeal({ shawlMap = null } = {}) {
     carrot.visible = k === 'snowman'; const nz = head.getObjectByName('nose'); if (nz) nz.visible = k !== 'snowman' && k !== 'avocado';
     const av = k === 'avocado'; avo.visible = avoFace.visible = av; for (const m of avoCut) m.visible = av; belly.visible = !av;
     body.geometry = bodyLine.geometry = av ? geoAvo : geo;
-    if (av !== faceShifted) { for (const [o, d] of faceShift) o.position.addScaledVector(d, av ? 1 : -1); faceShifted = av; } armL.position.x = av ? -0.33 : -0.255; armR.position.x = av ? 0.33 : 0.255;
+    if (av !== faceShifted) { for (const [o, d] of faceShift) o.position.addScaledVector(d, av ? 1 : -1); faceShifted = av; } for (const f of flippers) f.visible = !av; for (const g of avoLimbs) g.visible = av; armL.position.x = av ? -0.33 : -0.255; armR.position.x = av ? 0.33 : 0.255;
     for (const n of ['muzzleL', 'muzzleR']) { const m = head.getObjectByName(n); if (m) m.visible = !av; }
     return K.name;
   }
