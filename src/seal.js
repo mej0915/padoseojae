@@ -247,7 +247,7 @@ export function createSeal({ shawlMap = null } = {}) {
   const avoCut = []; const avoFace = new THREE.Group(); avoFace.name = 'avocado-face'; avoFace.visible = false; head.add(avoFace);
   // 반으로 똑 가른 아보카도: 몸 앞쪽을 평평하게 잘라(z = AVO_Z) 뒤쪽만 둥근 껍질로 남기고, 잘린 면에 평평한 단면과 큰 씨를 붙임
   const AVO_Z = -0.05, geoAvo = bodyGeometry(AVO_PROFILE);
-  { const ps = geoAvo.attributes.position; for (let i = 0; i < ps.count; i++) { const z = ps.getZ(i); ps.setZ(i, z < AVO_Z ? AVO_Z : AVO_Z + (z - AVO_Z) * 1.3); } geoAvo.computeVertexNormals(); }   // 앞은 평평한 단면, 등은 더 두툼하게
+  { const ps = geoAvo.attributes.position; for (let i = 0; i < ps.count; i++) { const z = ps.getZ(i); ps.setZ(i, z < AVO_Z ? AVO_Z : AVO_Z + (z - AVO_Z) * 1.9); } geoAvo.computeVertexNormals(); }   // 앞은 평평한 단면, 등은 더 두툼하게
   const skinByY = (g) => { const ps = g.attributes.position, idx = [], wts = [], ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     for (let i = 0; i < ps.count; i++) { const y = ps.getY(i), wH = ss(0.58, 0.74, y), wU = ss(0.28, 0.5, y); idx.push(0, 1, 2, 0); wts.push(1 - wU, wU - wH, wH, 0); }
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wts, 4)); return g; };
@@ -278,9 +278,18 @@ export function createSeal({ shawlMap = null } = {}) {
   let faceShifted = false;
   // 아보카도 팔다리: 지느러미 대신 가는 막대 팔(끝에 동그란 손)과 짧은 막대 다리(동그란 발). 같은 뼈에 달아 모든 동작이 그대로 됨
   const limbMat = paintMat('#3f6129', { grain: 8, rim: 0.3 }), flippers = [armL, armR, footL, footR].map((b) => b.getObjectByName(`${b.name}-flipper`)).filter(Boolean), avoLimbs = [];
-  for (const b of [armL, armR]) { const g = new THREE.Group(); g.visible = false;
-    const st = part(new THREE.CylinderGeometry(0.013, 0.013, 0.17, 8), limbMat, 'avo-arm'); st.position.y = -0.09; g.add(st);
-    const hd = part(new THREE.SphereGeometry(0.036, 14, 10), limbMat, 'avo-hand'); hd.position.y = -0.19; g.add(hd); b.add(g); avoLimbs.push(g); }
+  // 기본 자세: 두 손으로 씨를 소중하게 감싸 안음. 뼈는 그대로 두고(동작은 뼈에 더해짐) 팔 막대만 씨 양옆을 향하게 돌림
+  root.updateMatrixWorld(true);
+  const pitC = new THREE.Vector3(0, 0.27, AVO_Z - 0.035);
+  [[armL, new THREE.Vector3(-0.185, 0.31, -0.24)], [armR, new THREE.Vector3(0.175, 0.21, -0.25)]].forEach(([b, target]) => {
+    const g = new THREE.Group(); g.visible = false;
+    const x0 = b.position.x; b.position.x = Math.sign(x0) * 0.39; root.updateMatrixWorld(true);   // 아보카도일 때 어깨 자리 기준으로 계산
+    const local = b.worldToLocal(target.clone()), len = local.length(); b.position.x = x0; root.updateMatrixWorld(true);
+    g.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), local.clone().normalize());
+    const st = part(new THREE.CylinderGeometry(0.014, 0.014, len - 0.03, 8), limbMat, 'avo-arm'); st.position.y = -(len - 0.03) / 2; g.add(st);
+    const hd = part(new THREE.SphereGeometry(0.045, 16, 12), limbMat, 'avo-hand'); hd.position.y = -len; hd.scale.set(1, 1, 0.8); g.add(hd);
+    b.add(g); avoLimbs.push(g); });
+  void pitC;
   for (const b of [footL, footR]) { const g = new THREE.Group(); g.visible = false;
     const st = part(new THREE.CylinderGeometry(0.013, 0.013, 0.08, 8), limbMat, 'avo-leg'); st.position.set(0, 0.0, -0.03); st.rotation.x = 1.2; g.add(st);
     const ft = part(new THREE.SphereGeometry(0.04, 14, 10), limbMat, 'avo-foot'); ft.position.set(0, -0.015, -0.075); ft.scale.set(1, 0.7, 1.3); g.add(ft); b.add(g); avoLimbs.push(g); }
@@ -299,7 +308,7 @@ export function createSeal({ shawlMap = null } = {}) {
     carrot.visible = k === 'snowman'; const nz = head.getObjectByName('nose'); if (nz) nz.visible = k !== 'snowman' && k !== 'avocado';
     const av = k === 'avocado'; avo.visible = avoFace.visible = av; for (const m of avoCut) m.visible = av; belly.visible = !av;
     body.geometry = bodyLine.geometry = av ? geoAvo : geo;
-    if (av !== faceShifted) { for (const [o, d] of faceShift) o.position.addScaledVector(d, av ? 1 : -1); faceShifted = av; } for (const f of flippers) f.visible = !av; for (const g of avoLimbs) g.visible = av; armL.position.x = av ? -0.39 : -0.255; armR.position.x = av ? 0.39 : 0.255;
+    if (av !== faceShifted) { for (const [o, d] of faceShift) o.position.addScaledVector(d, av ? 1 : -1); faceShifted = av; } for (const f of flippers) f.visible = !av; for (const g of avoLimbs) g.visible = av; for (const c of book.children) c.visible = !av; armL.position.x = av ? -0.39 : -0.255; armR.position.x = av ? 0.39 : 0.255;
     for (const n of ['muzzleL', 'muzzleR']) { const m = head.getObjectByName(n); if (m) m.visible = !av; }
     return K.name;
   }
