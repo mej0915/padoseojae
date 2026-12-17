@@ -434,6 +434,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !=
 
 // ----- 녹화 모드 (?record): 유튜브용 긴 영상을 화면 녹화로 만들 때. 버튼·안내를 모두 숨기고, 파도 소리를 켜고,
 // 1~2분마다 책장 넘기기·커피·바다 보기 같은 조용한 동작을 소리와 함께 자동으로 보여 준다. 음악(유튜브)은 켜지 않는다.
+// &timer=25 를 붙이면 녹화 시작과 함께 독서 타이머가 돌고, 끝나면 기지개·박수로 마무리한다.
 if (new URLSearchParams(location.search).has('record')) {
   const st = document.createElement('style');
   st.textContent = `body.rec > *:not(#app):not(#rec-start), body.rec #app > *:not(#c) { display: none !important; } body.rec, body.rec * { cursor: none !important; }
@@ -456,6 +457,7 @@ if (new URLSearchParams(location.search).has('record')) {
   ov.querySelector('button').addEventListener('click', async (e) => {
     e.stopPropagation(); ov.remove();
     await sound(true);
+    const tm = Number(params.get('timer')); if (tm > 0) startTimer(tm);   // ?record&timer=25 : 25분 뒤 기지개·박수와 완료 소리로 마무리
     setTimeout(next, 8000);
   });
 }
