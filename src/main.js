@@ -431,3 +431,31 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !=
     }).catch(() => { /* 지원하지 않는 곳: 그냥 웹페이지로 */ });
   });
 }
+
+// ----- 녹화 모드 (?record): 유튜브용 긴 영상을 화면 녹화로 만들 때. 버튼·안내를 모두 숨기고, 파도 소리를 켜고,
+// 1~2분마다 책장 넘기기·커피·바다 보기 같은 조용한 동작을 소리와 함께 자동으로 보여 준다. 음악(유튜브)은 켜지 않는다.
+if (new URLSearchParams(location.search).has('record')) {
+  const st = document.createElement('style');
+  st.textContent = `body.rec > *:not(#app):not(#rec-start), body.rec #app > *:not(#c) { display: none !important; } body.rec, body.rec * { cursor: none !important; }
+    #rec-start { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; background: rgba(40, 28, 22, .45); }
+    #rec-start button { font: 600 20px/1.4 inherit; padding: 18px 28px; border: 0; border-radius: 18px; background: #fff6e8; color: #4a3626; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
+    #rec-start small { display: block; font-weight: 400; font-size: 14px; opacity: .75; margin-top: 4px; }`;
+  document.head.appendChild(st);
+  document.body.classList.add('rec');
+  const ov = document.createElement('div'); ov.id = 'rec-start';
+  ov.innerHTML = '<button type="button">녹화 시작<small>누르면 소리가 켜지고 화면의 버튼이 모두 사라져요</small></button>';
+  document.body.appendChild(ov);
+  const CALM = ['page', 'page', 'page', 'coffee', 'sea', 'sea', 'doze', 'stretch'];
+  let last = '';
+  const next = () => {
+    let m = CALM[Math.floor(Math.random() * CALM.length)]; if (m === last && m !== 'page') m = 'page'; last = m;
+    if (S.view !== 'seat') S.setView('seat');
+    if (!S.motion.current) S.act(m);
+    setTimeout(next, (50 + Math.random() * 60) * 1000);   // 50~110초마다
+  };
+  ov.querySelector('button').addEventListener('click', async (e) => {
+    e.stopPropagation(); ov.remove();
+    await sound(true);
+    setTimeout(next, 8000);
+  });
+}
