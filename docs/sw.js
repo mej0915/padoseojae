@@ -1,12 +1,12 @@
 // 파도서재 서비스 워커: 홈 화면 앱이 인터넷이 없어도 열리게 화면 파일을 보관한다.
 // 이 파일은 틀이다. `npm run build`가 끝날 때 vite.config.js가 버전과 보관 목록을 채워 sw.js로 내보낸다.
-const VERSION = '67bf7b523236';
+const VERSION = '103f7e7eba6a';
 const CORE = `padoseojae-core-${VERSION}`;   // 화면을 그리는 데 꼭 필요한 파일(버전마다 새로)
 const RUNTIME = 'padoseojae-runtime';         // 소리·글꼴 등 쓰면서 모으는 파일(버전이 바뀌어도 유지)
 const PRECACHE = [
   "./",
+  "./assets/index-D4agBHo1.js",
   "./assets/index-Djwm43tp.css",
-  "./assets/index-jkdtkLYC.js",
   "./bg/sand.webp",
   "./bg/sea.webp",
   "./bg/sky.webp",

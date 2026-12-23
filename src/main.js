@@ -449,11 +449,13 @@ if (params.has('record')) {
     #rec-start { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; background: rgba(40, 28, 22, .45); cursor: auto !important; }
     #rec-start * { cursor: auto !important; }
     #rec-start .box { display: grid; gap: 10px; justify-items: center; max-width: 420px; padding: 0 16px; text-align: center; color: #fff6e8; }
-    #rec-start button { font: 600 20px/1.4 inherit; padding: 18px 28px; border: 0; border-radius: 18px; background: #fff6e8; color: #4a3626; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
-    #rec-start small { display: block; font-weight: 400; font-size: 14px; opacity: .75; margin-top: 4px; }
-    #rec-start input { font: 18px/1.4 inherit; padding: 12px 16px; border: 0; border-radius: 12px; width: 220px; text-align: center; }
+    #rec-start button { font-family: inherit; font-weight: 700; font-size: 26px; line-height: 1.4; padding: 22px 36px; border: 0; border-radius: 20px; background: #fff6e8; color: #4a3626; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
+    #rec-start button.go { background: #e2483d; color: #fff; animation: recPulse 1.6s ease-in-out infinite; }
+    @keyframes recPulse { 50% { transform: scale(1.05); box-shadow: 0 10px 36px rgba(226,72,61,.55); } }
+    #rec-start small { display: block; font-weight: 400; font-size: 15px; opacity: .85; margin-top: 6px; }
+    #rec-start input { font-family: inherit; font-size: 18px; line-height: 1.4; padding: 12px 16px; border: 0; border-radius: 12px; width: 220px; text-align: center; }
     #rec-start p { margin: 0; font-size: 14px; opacity: .9; }
-    #rec-badge { position: fixed; right: 12px; bottom: 10px; z-index: 98; font: 12px/1.4 system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.35); padding: 4px 9px; border-radius: 10px; opacity: .55; pointer-events: none; }`;
+    #rec-badge { position: fixed; right: 12px; bottom: 10px; z-index: 98; font: 12px/1.4 system-ui, sans-serif; color: #fff; background: rgba(180,30,30,.75); padding: 5px 10px; border-radius: 10px; opacity: .85; pointer-events: none; }`;
   document.head.appendChild(st);
   document.body.classList.add('rec');
   const ov = document.createElement('div'); ov.id = 'rec-start';
@@ -504,7 +506,7 @@ if (params.has('record')) {
 
   function showStart() {
     const save = canSave ? '<small>타이머가 끝나거나 Esc를 누르면 영상 파일로 저장돼요 · 녹화 중엔 이 창을 가리지 마세요</small>' : '<small>누르면 소리가 켜지고 화면의 버튼이 모두 사라져요</small>';
-    ov.innerHTML = `<div class="box"><button type="button">녹화 시작${save}</button></div>`;
+    ov.innerHTML = `<div class="box"><button type="button" class="go">● 여기를 눌러 녹화 시작${save}</button><p>아직 녹화 전이에요. 누르면 이 안내가 사라지고 오른쪽 아래에 녹화 시간이 보여요</p></div>`;
     ov.querySelector('button').addEventListener('click', async (e) => {
       e.stopPropagation(); ov.remove();
       await sound(true);
