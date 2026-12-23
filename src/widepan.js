@@ -4,13 +4,13 @@
 // - 둘러보기 화면에서는 끌기가 시점 이동이라 밀기는 쉰다.
 // - 켠 지 10초 뒤부터, 초당 화면 수가 계속 모자라면 화소 밀도를 조금씩 낮추고 여유가 생기면 되돌린다.
 const ASPECT = 4 / 3, DEAD = 10;
-export function createWidePan(S, canvas, { onFirstWide } = {}) {
+export function createWidePan(S, canvas, { onFirstWide, fixedRes = false } = {}) {
   const R = S.renderer, PR0 = R.getPixelRatio();
   let adapt = 1;
   const setPR = () => { const want = Math.max(0.5, PR0 * adapt); if (Math.abs(R.getPixelRatio() - want) > 0.01) { R.setPixelRatio(want); return true; } return false; };
   let slow = 0, fast = 0; const t0 = performance.now();
   setInterval(() => {
-    if (document.visibilityState !== 'visible' || performance.now() - t0 < 10000) return; const st = S.stats(), cap = st.fpsCap || 30, f = st.fps;
+    if (fixedRes || document.visibilityState !== 'visible' || performance.now() - t0 < 10000) return;   // 녹화 모드: 영상 중간에 해상도가 바뀌지 않게 고정 const st = S.stats(), cap = st.fpsCap || 30, f = st.fps;
     if (f && f < cap * 0.75) { fast = 0; if (++slow >= 3 && adapt > 0.6) { adapt = Math.max(0.6, adapt * 0.85); slow = 0; if (setPR()) dispatchEvent(new Event('resize')); } }
     else if (f >= cap * 0.95) { slow = 0; if (++fast >= 15 && adapt < 1) { adapt = Math.min(1, adapt / 0.9); fast = 0; if (setPR()) dispatchEvent(new Event('resize')); } }
     else { slow = 0; fast = 0; }

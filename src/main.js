@@ -49,7 +49,7 @@ S.onView = (v, f) => {
 };
 $('btn-view').addEventListener('click', () => S.setView('bird'));
 // 세로 휴대폰: 해변 전체를 넓게 그리고 좌우로 밀어서 보기
-var widePan = createWidePan(S, $('c'), { onFirstWide: () => setTimeout(() => tip('손가락으로 좌우로 밀면 해변 양옆도 볼 수 있어요 👈👉', 4500), 2500) }); window.__wp = widePan;
+var widePan = createWidePan(S, $('c'), { onFirstWide: () => setTimeout(() => tip('손가락으로 좌우로 밀면 해변 양옆도 볼 수 있어요 👈👉', 4500), 2500), fixedRes: params.has('record') }); window.__wp = widePan;
 $('btn-home').addEventListener('click', () => S.setView('seat'));
 
 // ----- 오른쪽 메뉴: 동작 / 꾸미기 (화면 아래를 비워 조개를 누를 수 있게) -----
@@ -335,10 +335,11 @@ function startTimer(min) {
   try { localStorage.setItem(TIMER_KEY, JSON.stringify(timer)); } catch { /* 저장 불가 */ }
   $('dlg-timer').hidden = true; syncTimer(); sound(true); sfx.tick(); S.act('page'); tip(`${min}분 동안 함께 읽어요`);
 }
+let onTimerDone = null;   // 녹화 모드: 타이머가 끝나면 영상 저장
 function stopTimer(done) {
   const min = timer?.min; timer = null; try { localStorage.removeItem(TIMER_KEY); } catch { /* */ } syncTimer();
   if (done) {
-    sfx.done(); S.act('stretch'); setTimeout(() => S.act('clap'), 3700);
+    sfx.done(); S.act('stretch'); setTimeout(() => S.act('clap'), 3700); onTimerDone?.();
     $('toast').textContent = `${min}분 독서 완료 ✓  오늘도 한 장 넘겼어요`; $('toast').hidden = false; clearTimeout(stopTimer.t); stopTimer.t = setTimeout(() => { $('toast').hidden = true; }, 12000);
   }
 }
@@ -432,20 +433,32 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !=
   });
 }
 
-// ----- 녹화 모드 (?record): 유튜브용 긴 영상을 화면 녹화로 만들 때. 버튼·안내를 모두 숨기고, 파도 소리를 켜고,
+// ----- 녹화 모드 (?record): 유튜브용 긴 영상을 만들 때. 버튼·안내를 모두 숨기고, 파도 소리를 켜고,
 // 1~2분마다 책장 넘기기·커피·바다 보기 같은 조용한 동작을 소리와 함께 자동으로 보여 준다. 음악(유튜브)은 켜지 않는다.
 // &timer=25 를 붙이면 녹화 시작과 함께 독서 타이머가 돌고, 끝나면 기지개·박수로 마무리한다.
-if (new URLSearchParams(location.search).has('record')) {
+// 앱 안에서 바로 녹화: 해변 그림(캔버스)과 앱 소리를 그대로 담아, 타이머가 끝나거나 Esc를 누르면 영상 파일로 내려받는다.
+//   (화면의 버튼·커서·알림은 영상에 들어가지 않는다.) &save=0 이면 예전처럼 화면만 정리하고 녹화는 바깥 프로그램으로.
+// 주인만: 처음 한 번 암호를 넣으면 그 브라우저에 기억한다. 암호 자체는 코드에 없고 해시(SHA-256)만 있다.
+if (params.has('record')) {
+  const OWNER_HASH = '8531213b10334cc2feb004c0594c04fba112e58edd16f7a3a46ec79993847ca9', OWNER_KEY = 'pado-rec-owner';
+  const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const isOwner = () => { try { return localStorage.getItem(OWNER_KEY) === OWNER_HASH; } catch { return false; } };
+  const canSave = params.get('save') !== '0' && typeof MediaRecorder !== 'undefined' && !!$('c').captureStream;
   const st = document.createElement('style');
-  st.textContent = `body.rec > *:not(#app):not(#rec-start), body.rec #app > *:not(#c) { display: none !important; } body.rec, body.rec * { cursor: none !important; }
-    #rec-start { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; background: rgba(40, 28, 22, .45); }
+  st.textContent = `body.rec > *:not(#app):not(#rec-start):not(#rec-badge), body.rec #app > *:not(#c) { display: none !important; } body.rec, body.rec * { cursor: none !important; }
+    #rec-start { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; background: rgba(40, 28, 22, .45); cursor: auto !important; }
+    #rec-start * { cursor: auto !important; }
+    #rec-start .box { display: grid; gap: 10px; justify-items: center; max-width: 420px; padding: 0 16px; text-align: center; color: #fff6e8; }
     #rec-start button { font: 600 20px/1.4 inherit; padding: 18px 28px; border: 0; border-radius: 18px; background: #fff6e8; color: #4a3626; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
-    #rec-start small { display: block; font-weight: 400; font-size: 14px; opacity: .75; margin-top: 4px; }`;
+    #rec-start small { display: block; font-weight: 400; font-size: 14px; opacity: .75; margin-top: 4px; }
+    #rec-start input { font: 18px/1.4 inherit; padding: 12px 16px; border: 0; border-radius: 12px; width: 220px; text-align: center; }
+    #rec-start p { margin: 0; font-size: 14px; opacity: .9; }
+    #rec-badge { position: fixed; right: 12px; bottom: 10px; z-index: 98; font: 12px/1.4 system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.35); padding: 4px 9px; border-radius: 10px; opacity: .55; pointer-events: none; }`;
   document.head.appendChild(st);
   document.body.classList.add('rec');
   const ov = document.createElement('div'); ov.id = 'rec-start';
-  ov.innerHTML = '<button type="button">녹화 시작<small>누르면 소리가 켜지고 화면의 버튼이 모두 사라져요</small></button>';
   document.body.appendChild(ov);
+
   const CALM = ['page', 'page', 'page', 'coffee', 'sea', 'sea', 'doze', 'stretch'];
   let last = '';
   const next = () => {
@@ -454,10 +467,63 @@ if (new URLSearchParams(location.search).has('record')) {
     if (!S.motion.current) S.act(m);
     setTimeout(next, (50 + Math.random() * 60) * 1000);   // 50~110초마다
   };
-  ov.querySelector('button').addEventListener('click', async (e) => {
-    e.stopPropagation(); ov.remove();
-    await sound(true);
-    const tm = Number(params.get('timer')); if (tm > 0) startTimer(tm);   // ?record&timer=25 : 25분 뒤 기지개·박수와 완료 소리로 마무리
-    setTimeout(next, 8000);
-  });
+
+  // --- 영상 녹화기 ---
+  let rec = null, chunks = [], t0 = 0, badgeT = 0, mime = '';
+  const badge = document.createElement('div'); badge.id = 'rec-badge'; badge.hidden = true; document.body.appendChild(badge);
+  const pickMime = () => ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+    .find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }) || '';
+  function startRec() {
+    const c = $('c'), stream = c.captureStream(30);
+    if (audio.ctx && audio.out) { const dest = audio.ctx.createMediaStreamDestination(); audio.out.connect(dest); dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t)); }
+    const mp = Number(params.get('mbps')) || Math.min(12, Math.max(5, Math.round(c.width * c.height / 1e6 * 2.5)));   // 화면 크기에 맞춘 화질 (&mbps=8 로 직접 지정)
+    mime = pickMime();
+    rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: mp * 1e6, audioBitsPerSecond: 192000 });
+    chunks = []; rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = saveRec;
+    rec.start(1000); t0 = Date.now();
+    const tickBadge = () => { const s = Math.floor((Date.now() - t0) / 1000); badge.textContent = `● 녹화 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · ${c.width}×${c.height} · Esc 누르면 저장`; };
+    badge.hidden = false; tickBadge(); badgeT = setInterval(tickBadge, 1000);
+    addEventListener('beforeunload', (e) => { if (rec && rec.state === 'recording') { e.preventDefault(); e.returnValue = ''; } });
+  }
+  function stopRec() { if (rec && rec.state !== 'inactive') rec.stop(); }
+  function saveRec() {
+    clearInterval(badgeT); badge.hidden = true;
+    const type = (rec.mimeType || mime || 'video/webm').split(';')[0], ext = type.includes('mp4') ? 'mp4' : 'webm';
+    const blob = new Blob(chunks, { type }); chunks = [];
+    const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+    const name = `파도서재-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.${ext}`;
+    const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+    const mb = (blob.size / 1048576).toFixed(0);
+    ov.innerHTML = `<div class="box"><button type="button">영상을 저장했어요<small>${name} · ${mb}MB · 다운로드 폴더를 확인해 주세요</small></button><p>누르면 화면으로 돌아가요</p></div>`;
+    document.body.appendChild(ov); ov.querySelector('button').addEventListener('click', () => ov.remove());
+    window.__recSaved = { name, bytes: blob.size, type };   // 자동 검증용
+  }
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && rec && rec.state === 'recording') { e.preventDefault(); stopRec(); } });
+
+  function showStart() {
+    const save = canSave ? '<small>타이머가 끝나거나 Esc를 누르면 영상 파일로 저장돼요 · 녹화 중엔 이 창을 가리지 마세요</small>' : '<small>누르면 소리가 켜지고 화면의 버튼이 모두 사라져요</small>';
+    ov.innerHTML = `<div class="box"><button type="button">녹화 시작${save}</button></div>`;
+    ov.querySelector('button').addEventListener('click', async (e) => {
+      e.stopPropagation(); ov.remove();
+      await sound(true);
+      if (canSave) { try { startRec(); } catch (err) { console.warn('[rec] 녹화 시작 실패', err); tip('이 브라우저에서는 앱 안 녹화를 할 수 없어요. 화면 녹화 프로그램을 써 주세요', 6000); } }
+      const tm = Number(params.get('timer')); if (tm > 0) startTimer(tm);   // ?record&timer=25 : 25분 뒤 기지개·박수와 완료 소리로 마무리
+      if (canSave) onTimerDone = () => setTimeout(stopRec, 9000);   // 기지개·박수까지 담고 저장
+      setTimeout(next, 8000);
+    });
+  }
+  function showLock(msg = '') {
+    ov.innerHTML = `<form class="box"><p>녹화 모드는 주인만 쓸 수 있어요</p><input type="password" autocomplete="current-password" placeholder="녹화 암호"><button type="submit">확인</button><p>${msg}</p></form>`;
+    const f = ov.querySelector('form'), inp = f.querySelector('input'); setTimeout(() => inp.focus(), 50);
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); e.stopPropagation();
+      let h = ''; try { h = await sha(inp.value.trim()); } catch { /* https가 아니면 못 씀 */ }
+      if (h === OWNER_HASH) { try { localStorage.setItem(OWNER_KEY, OWNER_HASH); } catch { /* */ } showStart(); }
+      else showLock('암호가 맞지 않아요');
+    });
+    ov.addEventListener('pointerdown', (e) => e.stopPropagation());
+  }
+  if (isOwner()) showStart(); else showLock();
 }
