@@ -471,24 +471,41 @@ if (params.has('record')) {
   };
 
   // --- 영상 녹화기 ---
-  let rec = null, chunks = [], t0 = 0, badgeT = 0, mime = '';
+  let rec = null, chunks = [], t0 = 0, badgeT = 0, mime = '', stream = null, wantStop = false, errNote = '';
   const badge = document.createElement('div'); badge.id = 'rec-badge'; badge.hidden = true; document.body.appendChild(badge);
-  const pickMime = () => ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
-    .find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }) || '';
-  function startRec() {
-    const c = $('c'), stream = c.captureStream(30);
-    if (audio.ctx && audio.out) { const dest = audio.ctx.createMediaStreamDestination(); audio.out.connect(dest); dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t)); }
-    const mp = Number(params.get('mbps')) || Math.min(12, Math.max(5, Math.round(c.width * c.height / 1e6 * 2.5)));   // 화면 크기에 맞춘 화질 (&mbps=8 로 직접 지정)
-    mime = pickMime();
-    rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: mp * 1e6, audioBitsPerSecond: 192000 });
-    chunks = []; rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-    rec.onstop = saveRec;
-    rec.start(1000); t0 = Date.now();
-    const tickBadge = () => { const s = Math.floor((Date.now() - t0) / 1000); badge.textContent = `● 녹화 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · ${c.width}×${c.height} · Esc 누르면 저장`; };
-    badge.hidden = false; tickBadge(); badgeT = setInterval(tickBadge, 1000);
-    addEventListener('beforeunload', (e) => { if (rec && rec.state === 'recording') { e.preventDefault(); e.returnValue = ''; } });
+  // 브라우저가 "된다"고 해도 화면이 크면 인코더가 바로 멈추는 형식이 있어, 시작 직후 멈추면 다음 형식으로 자동으로 다시 시작한다
+  const MIMES = ['video/mp4;codecs=avc1.640034,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', '']
+    .filter((m) => { try { return !m || MediaRecorder.isTypeSupported(m); } catch { return false; } });
+  function fitRes() {   // 영상 크기: 긴 쪽 1920(유튜브 1080p) 이하로 고정. &res=2560 처럼 바꿀 수 있음
+    const c = $('c'), maxW = Number(params.get('res')) || 1920, R = S.renderer;
+    if (!R) return;
+    const want = Math.min(R.getPixelRatio(), maxW / Math.max(c.clientWidth, c.clientHeight));
+    if (Math.abs(R.getPixelRatio() - want) > 0.001) { R.setPixelRatio(want); dispatchEvent(new Event('resize')); }
   }
-  function stopRec() { if (rec && rec.state !== 'inactive') rec.stop(); }
+  function startRec(i = 0) {
+    const c = $('c');
+    if (!stream) {
+      stream = c.captureStream(30);
+      if (audio.ctx && audio.out) { const dest = audio.ctx.createMediaStreamDestination(); audio.out.connect(dest); dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t)); }
+    }
+    const mp = Number(params.get('mbps')) || Math.min(12, Math.max(5, Math.round(c.width * c.height / 1e6 * 2.5)));   // 화면 크기에 맞춘 화질 (&mbps=8 로 직접 지정)
+    mime = MIMES[i] ?? '';
+    let r;
+    try { r = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: mp * 1e6, audioBitsPerSecond: 192000 }); r.start(1000); }
+    catch (err) { errNote = `${mime || '기본'}: ${err?.name || err}`; console.warn('[rec] 시작 실패', errNote); if (i + 1 < MIMES.length) return startRec(i + 1); throw err; }
+    rec = r; window.__rec = r; chunks = []; wantStop = false; t0 = Date.now();
+    r.ondataavailable = (e) => { if (r === rec && e.data && e.data.size) chunks.push(e.data); };
+    r.onerror = (e) => { errNote = `${mime || '기본'}: ${e?.error?.name || e?.error?.message || '인코더 오류'}`; console.warn('[rec] 녹화 오류', errNote); };
+    r.onstop = () => {
+      if (r !== rec) return;
+      if (!wantStop && Date.now() - t0 < 10000 && i + 1 < MIMES.length) { console.warn('[rec] 저절로 멈춤 → 다른 형식으로 다시 시작', mime); startRec(i + 1); return; }
+      saveRec();
+    };
+    const tickBadge = () => { const s = Math.floor((Date.now() - t0) / 1000); badge.textContent = `● 녹화 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · ${c.width}×${c.height} · Esc 누르면 저장`; };
+    clearInterval(badgeT); badge.hidden = false; tickBadge(); badgeT = setInterval(tickBadge, 1000);
+  }
+  addEventListener('beforeunload', (e) => { if (rec && rec.state === 'recording') { e.preventDefault(); e.returnValue = ''; } });
+  function stopRec() { wantStop = true; if (rec && rec.state !== 'inactive') rec.stop(); }
   function saveRec() {
     clearInterval(badgeT); badge.hidden = true;
     const type = (rec.mimeType || mime || 'video/webm').split(';')[0], ext = type.includes('mp4') ? 'mp4' : 'webm';
@@ -498,7 +515,7 @@ if (params.has('record')) {
     const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 120000);
     const mb = (blob.size / 1048576).toFixed(0);
-    ov.innerHTML = `<div class="box"><button type="button">영상을 저장했어요<small>${name} · ${mb}MB · 다운로드 폴더를 확인해 주세요</small></button><p>누르면 화면으로 돌아가요</p></div>`;
+    ov.innerHTML = `<div class="box"><button type="button">영상을 저장했어요<small>${name} · ${mb}MB · 다운로드 폴더를 확인해 주세요</small></button><p>${wantStop ? '' : `녹화가 저절로 멈췄어요 (${errNote || '이유 모름'}) · 이 문장을 캡처해 보내 주세요<br>`}누르면 화면으로 돌아가요</p></div>`;
     document.body.appendChild(ov); ov.querySelector('button').addEventListener('click', () => ov.remove());
     window.__recSaved = { name, bytes: blob.size, type };   // 자동 검증용
   }
@@ -510,7 +527,7 @@ if (params.has('record')) {
     ov.querySelector('button').addEventListener('click', async (e) => {
       e.stopPropagation(); ov.remove();
       await sound(true);
-      if (canSave) { try { startRec(); } catch (err) { console.warn('[rec] 녹화 시작 실패', err); tip('이 브라우저에서는 앱 안 녹화를 할 수 없어요. 화면 녹화 프로그램을 써 주세요', 6000); } }
+      if (canSave) { try { fitRes(); await new Promise((r) => setTimeout(r, 300)); startRec(); } catch (err) { console.warn('[rec] 녹화 시작 실패', err); tip('이 브라우저에서는 앱 안 녹화를 할 수 없어요. 화면 녹화 프로그램을 써 주세요', 6000); } }
       const tm = Number(params.get('timer')); if (tm > 0) startTimer(tm);   // ?record&timer=25 : 25분 뒤 기지개·박수와 완료 소리로 마무리
       if (canSave) onTimerDone = () => setTimeout(stopRec, 9000);   // 기지개·박수까지 담고 저장
       setTimeout(next, 8000);
