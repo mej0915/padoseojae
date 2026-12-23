@@ -434,7 +434,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !=
 }
 
 // ----- 녹화 모드 (?record): 유튜브용 긴 영상을 만들 때. 버튼·안내를 모두 숨기고, 파도 소리를 켜고,
-// 1~2분마다 책장 넘기기·커피·바다 보기 같은 조용한 동작을 소리와 함께 자동으로 보여 준다. 음악(유튜브)은 켜지 않는다.
+// 25~55초마다 책장 넘기기·커피·바다 보기 같은 조용한 동작을 소리와 함께 자동으로 보여 준다. 음악(유튜브)은 켜지 않는다.
 // &timer=25 를 붙이면 녹화 시작과 함께 독서 타이머가 돌고, 끝나면 기지개·박수로 마무리한다.
 // 앱 안에서 바로 녹화: 해변 그림(캔버스)과 앱 소리를 그대로 담아, 타이머가 끝나거나 Esc를 누르면 영상 파일로 내려받는다.
 //   (화면의 버튼·커서·알림은 영상에 들어가지 않는다.) &save=0 이면 예전처럼 화면만 정리하고 녹화는 바깥 프로그램으로.
@@ -461,13 +461,16 @@ if (params.has('record')) {
   const ov = document.createElement('div'); ov.id = 'rec-start';
   document.body.appendChild(ov);
 
-  const CALM = ['page', 'page', 'page', 'coffee', 'sea', 'sea', 'doze', 'stretch'];
+  // 조용한 동작들 (책장 넘기기가 가장 자주). 간격은 &every=40 처럼 초 단위로 바꿀 수 있다 (기본 25~55초)
+  const CALM = ['page', 'page', 'page', 'coffee', 'coffee', 'sea', 'sea', 'doze', 'stretch', 'hello'];
+  const EVERY = Math.max(10, Number(params.get('every')) || 40);
+  if (!S.worn.blanket) S.toggleItem('blanket');   // 녹화 때는 목도리를 두른 물범
   let last = '';
   const next = () => {
     let m = CALM[Math.floor(Math.random() * CALM.length)]; if (m === last && m !== 'page') m = 'page'; last = m;
     if (S.view !== 'seat') S.setView('seat');
-    if (!S.motion.current) S.act(m);
-    setTimeout(next, (50 + Math.random() * 60) * 1000);   // 50~110초마다
+    if (!S.motion.current) { S.act(m); (window.__recActs ||= []).push(m); }   // __recActs: 자동 검증용
+    setTimeout(next, EVERY * (0.62 + Math.random() * 0.76) * 1000);   // 기본 약 25~55초마다
   };
 
   // --- 영상 녹화기 ---
@@ -530,7 +533,7 @@ if (params.has('record')) {
       if (canSave) { try { fitRes(); await new Promise((r) => setTimeout(r, 300)); startRec(); } catch (err) { console.warn('[rec] 녹화 시작 실패', err); tip('이 브라우저에서는 앱 안 녹화를 할 수 없어요. 화면 녹화 프로그램을 써 주세요', 6000); } }
       const tm = Number(params.get('timer')); if (tm > 0) startTimer(tm);   // ?record&timer=25 : 25분 뒤 기지개·박수와 완료 소리로 마무리
       if (canSave) onTimerDone = () => setTimeout(stopRec, 9000);   // 기지개·박수까지 담고 저장
-      setTimeout(next, 8000);
+      setTimeout(next, 6000);
     });
   }
   function showLock(msg = '') {
