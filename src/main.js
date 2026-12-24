@@ -462,12 +462,27 @@ if (params.has('record')) {
   document.body.appendChild(ov);
 
   // 조용한 동작들 (책장 넘기기가 가장 자주). 간격은 &every=40 처럼 초 단위로 바꿀 수 있다 (기본 25~55초)
-  const CALM = ['page', 'page', 'page', 'coffee', 'coffee', 'sea', 'sea', 'doze', 'stretch', 'hello'];
+  // 낮·밤 두 편으로 나눠 찍기: &mode=day → 낮으로 시작해 마지막 30%(20분이면 6분)에 노을이 진다.
+  //                          &mode=night → 노을 진 상태로 시작해 처음 60%(12분)에 걸쳐 천천히 밤이 되고, 밤이 되면 모닥불을 켜고 가래떡도 굽는다.
+  const MODE = ['day', 'night'].includes(params.get('mode')) ? params.get('mode') : '';
+  const ss = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  if (MODE === 'day') { S.setDusk(0); S.setNight(0); }
+  if (MODE === 'night') { S.setDusk(1); S.setNight(0); }
+  let recT0 = 0, recTotal = 20 * 60000;
+  function skyTick() {   // 녹화 시작 뒤 흐른 비율(p)에 맞춰 하늘을 바꾼다
+    if (!recT0 || !MODE) return;
+    const p = Math.min(1, (Date.now() - recT0) / recTotal);
+    if (MODE === 'day') { S.setDusk(ss((p - 0.7) / 0.3)); S.setNight(0); }
+    else { S.setDusk(1); S.setNight(ss(p / 0.6)); if (S.night > 0.55 && !S.fireOn) setFire(true); }
+  }
+  setInterval(skyTick, 250);
+  const CALM = MODE === 'night' ? ['page', 'page', 'coffee', 'sea', 'doze', 'doze', 'tteok', 'tteok']
+    : ['page', 'page', 'page', 'coffee', 'coffee', 'sea', 'sea', 'doze', 'stretch', 'hello'];
   const EVERY = Math.max(10, Number(params.get('every')) || 40);
   if (!S.worn.blanket) S.toggleItem('blanket');   // 녹화 때는 목도리를 두른 물범
   let last = '';
   const next = () => {
-    let m = CALM[Math.floor(Math.random() * CALM.length)]; if (m === last && m !== 'page') m = 'page'; last = m;
+    let m = CALM[Math.floor(Math.random() * CALM.length)]; if (m === last && m !== 'page') m = 'page'; if (m === 'tteok' && !S.fireOn) m = 'page'; last = m;
     if (S.view !== 'seat') S.setView('seat');
     if (!S.motion.current) { S.act(m); (window.__recActs ||= []).push(m); }   // __recActs: 자동 검증용
     setTimeout(next, EVERY * (0.62 + Math.random() * 0.76) * 1000);   // 기본 약 25~55초마다
@@ -514,7 +529,7 @@ if (params.has('record')) {
     const type = (rec.mimeType || mime || 'video/webm').split(';')[0], ext = type.includes('mp4') ? 'mp4' : 'webm';
     const blob = new Blob(chunks, { type }); chunks = [];
     const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
-    const name = `파도서재-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.${ext}`;
+    const name = `파도서재-${MODE === 'day' ? '낮-' : MODE === 'night' ? '밤-' : ''}${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.${ext}`;
     const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 120000);
     const mb = (blob.size / 1048576).toFixed(0);
@@ -531,7 +546,8 @@ if (params.has('record')) {
       e.stopPropagation(); ov.remove();
       await sound(true);
       if (canSave) { try { fitRes(); await new Promise((r) => setTimeout(r, 300)); startRec(); } catch (err) { console.warn('[rec] 녹화 시작 실패', err); tip('이 브라우저에서는 앱 안 녹화를 할 수 없어요. 화면 녹화 프로그램을 써 주세요', 6000); } }
-      const tm = Number(params.get('timer')); if (tm > 0) startTimer(tm);   // ?record&timer=25 : 25분 뒤 기지개·박수와 완료 소리로 마무리
+      const tm = Number(params.get('timer')) || (MODE ? 20 : 0); if (tm > 0) startTimer(tm);   // ?record&timer=25 : 25분 뒤 기지개·박수와 완료 소리로 마무리 (낮·밤은 기본 20분)
+      recT0 = Date.now(); if (timer) recTotal = Math.max(1000, timer.end - recT0);
       if (canSave) onTimerDone = () => setTimeout(stopRec, 9000);   // 기지개·박수까지 담고 저장
       setTimeout(next, 6000);
     });
